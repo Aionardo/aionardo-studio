@@ -49,7 +49,10 @@ ap.add_argument("--schnell", action="store_true", help="Blöcke nicht einzeln tr
 ap.add_argument("--naht", action="append", type=int, default=[], metavar="K",
                 help="Naht nach Block K eng (~0,03 s Raumklang statt --gap), für Doppler-Schnitte mitten im Satz (Nutzer 2026-11-27: „ab 1:18 wieder Pausen“)")
 a = ap.parse_args()
-JD = os.path.join(ROOT, "editorial/jobs", a.job); os.makedirs(os.path.join(JD, "cache"), exist_ok=True)
+JD = os.path.join(ROOT, "jobs", a.job)
+if not os.path.isdir(JD) and os.path.isdir(os.path.join(ROOT, "editorial/jobs", a.job)):
+    JD = os.path.join(ROOT, "editorial/jobs", a.job)
+os.makedirs(os.path.join(JD, "cache"), exist_ok=True)
 SR = 48000
 EQ = "equalizer=f=320:t=q:w=1.2:g=-3,equalizer=f=4000:t=q:w=1.0:g=2.5,highshelf=f=10000:g=2"
 MODEL = "mlx-community/whisper-large-v3-turbo"

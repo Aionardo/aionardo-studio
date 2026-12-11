@@ -3,18 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studio Übersicht</title>
+  <title>AIonardo Studio</title>
   <style>
     :root {
-      --bg: #F4F1EA;
+      --bg: #F3F0EA;
       --card: #FFFDF9;
-      --border: #DED8CC;
+      --border: #E0D9CD;
       --ink: #1E1B18;
-      --muted: #6C655D;
+      --muted: #70685F;
       --accent: #DC7859;
-      --ok: #3F7D58;
-      --warn: #B86B28;
-      --radius: 14px;
+      --ok: #3B7A57;
     }
     * { box-sizing: border-box; }
     body {
@@ -22,361 +20,306 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--ink);
-      line-height: 1.5;
+      min-height: 100vh;
     }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 64px; }
+    .page { max-width: 720px; margin: 0 auto; padding: 36px 20px 64px; }
     header {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 16px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px;
     }
     h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-    .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
-    .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-      border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--card); border: 1px solid var(--border);
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; color: var(--muted);
+      background: var(--card); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px;
     }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-    .dot.ok { background: var(--ok); }
-    .dot.warn { background: var(--warn); }
-
-    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
-    .tab {
-      padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--card); color: var(--ink); font-weight: 600; font-size: 14px; cursor: pointer;
-    }
-    .tab.active { background: var(--ink); color: #FFF; border-color: var(--ink); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .dot.warn { background: #C26B27; }
 
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 20px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(30, 27, 24, 0.04);
-    }
-    .card h2 { margin: 0 0 8px; font-size: 18px; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    input[type="text"], select {
-      padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
-      background: #FFF; font-size: 14px; color: var(--ink);
-    }
-    button {
-      padding: 10px 16px; border-radius: 9px; border: 1px solid transparent;
-      font-size: 14px; font-weight: 600; cursor: pointer; background: var(--ink); color: #FFF;
-    }
-    button.accent { background: var(--accent); color: #FFF; }
-    button.secondary { background: #EFECE5; color: var(--ink); border-color: var(--border); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
-    .job-list { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    .job-chip {
-      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
-      background: #F9F7F2; cursor: pointer; font-weight: 600; font-size: 14px;
-    }
-    .job-chip.active { border-color: var(--accent); background: #FFF5F1; color: #9C3F23; }
-
-    .step-box {
-      border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 14px; background: #FCFBF7;
-    }
-    .step-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-    .step-title { font-weight: 700; font-size: 15px; }
-    .badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; font-weight: 600; background: #EAE5DC; color: var(--muted); }
-    .badge.done { background: #E3F2E8; color: #245B3A; }
-
-    .scenes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
-    .scene-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: #FFF; }
-    .scene-card img { width: 100%; border-radius: 6px; border: 1px solid #EAE5DC; display: block; margin-bottom: 8px; }
-    .scene-placeholder {
-      height: 112px; border-radius: 6px; background: #F1EDE4; color: var(--muted);
-      display: flex; align-items: center; justify-content: center; font-size: 13px; margin-bottom: 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 28px; box-shadow: 0 6px 24px rgba(30, 27, 24, 0.05);
     }
 
-    .swatches { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-    .swatch { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: #FFF; font-size: 13px; }
-    .swatch-color { width: 20px; height: 20px; border-radius: 5px; border: 1px solid rgba(0,0,0,0.15); }
-    .poses-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-top: 12px; }
-    .pose-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; background: #FAF8F3; }
-    .pose-card img { max-width: 100%; height: 120px; object-fit: contain; display: block; margin: 0 auto 6px; }
+    .dropzone {
+      border: 2px dashed #CFC7B8; border-radius: 14px; padding: 44px 24px;
+      text-align: center; cursor: pointer; background: #FAF7F1; transition: 0.15s ease;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: #FFF6F2; }
+    .drop-title { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+    .drop-sub { font-size: 14px; color: var(--muted); }
+    .file-picked {
+      margin-top: 12px; display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: #EFEAE0; font-size: 13px; font-weight: 600;
+    }
 
-    .task-bar {
-      position: sticky; bottom: 16px; background: #1E1B18; color: #FFF; border-radius: 12px;
-      padding: 14px 16px; margin-top: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    .options {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px;
     }
-    .task-bar pre {
-      margin: 8px 0 0; max-height: 140px; overflow: auto; font-size: 12px; color: #DDD6CC; white-space: pre-wrap;
+    .options input {
+      flex: 1 1 220px; padding: 12px 14px; font-size: 15px; border-radius: 11px;
+      border: 1px solid var(--border); background: #FFF; color: var(--ink);
     }
-    video, audio { width: 100%; margin-top: 10px; border-radius: 8px; }
-    .muted { color: var(--muted); font-size: 13px; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 11px; overflow: hidden; background: #F5F2EB; }
+    .seg button {
+      border: 0; background: transparent; padding: 11px 14px; font-size: 13px; font-weight: 600;
+      color: var(--muted); cursor: pointer;
+    }
+    .seg button.active { background: var(--ink); color: #FFF; }
+
+    .main-btn {
+      width: 100%; margin-top: 18px; padding: 16px 20px; font-size: 17px; font-weight: 700;
+      border: 0; border-radius: 12px; background: var(--accent); color: #FFF; cursor: pointer;
+    }
+    .main-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .setup-btn {
+      padding: 7px 14px; font-size: 13px; font-weight: 600; border: 0;
+      border-radius: 999px; background: var(--ink); color: #FFF; cursor: pointer;
+    }
+
+    .progress-wrap { margin-top: 22px; text-align: center; }
+    .progress-bar {
+      width: 100%; height: 10px; background: #EAE4D9; border-radius: 999px; overflow: hidden; margin-top: 10px;
+    }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.35s ease; }
+
+    .result-wrap { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+    video { width: 100%; border-radius: 12px; background: #000; display: block; }
+    .result-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
+    .sec-btn {
+      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: #F6F3EC; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .link-btn {
+      background: none; border: 0; color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; padding: 0;
+    }
+
+    .recent { margin-top: 26px; text-align: center; }
+    .recent-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    .recent-list { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .recent-chip {
+      padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .error-msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #FCECE8; color: #8E2B18; font-size: 14px; }
     .hidden { display: none; }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <div class="page">
     <header>
-      <div>
-        <h1 id="brandTitle">Video Studio</h1>
-        <div class="sub" id="brandSub">Einfache Übersicht · Technik offen, dein Stil bleibt privat</div>
-      </div>
-      <div class="pills">
-        <span class="pill"><span id="readyDot" class="dot warn"></span><span id="readyText">Prüfe System…</span></span>
-        <span class="pill" id="themePill">Theme: …</span>
-        <button class="secondary" onclick="runSetup()">Einrichten &amp; Demo testen</button>
-      </div>
+      <h1 id="brandName">AIonardo</h1>
+      <div id="headerRight"></div>
     </header>
 
-    <div class="tabs">
-      <button class="tab active" onclick="showTab('videos', this)">1. Meine Videos</button>
-      <button class="tab" onclick="showTab('style', this)">2. Mein Stil &amp; Figur</button>
-      <button class="tab" onclick="showTab('guide', this)">3. Kurzanleitung</button>
+    <div class="card">
+      <input type="file" id="fileInput" accept=".wav,.m4a,.mp3,.mp4" class="hidden" />
+      <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-title">Sprachaufnahme hier reinziehen</div>
+        <div class="drop-sub">oder hier klicken, um deine Audio-Datei auszuwählen</div>
+        <div id="fileLabel" class="file-picked hidden"></div>
+      </div>
+
+      <div class="options">
+        <input id="jobName" type="text" placeholder="Videoname (wird automatisch ausgefüllt)" />
+        <div class="seg">
+          <button id="fmt169" class="active" type="button" onclick="setFormat('16:9')">Querformat 16:9</button>
+          <button id="fmt916" type="button" onclick="setFormat('9:16')">Short 9:16</button>
+        </div>
+      </div>
+
+      <button id="createBtn" class="main-btn" onclick="startBuild()" disabled>Fertiges Video erstellen</button>
+
+      <div id="progressWrap" class="progress-wrap hidden">
+        <div id="progressText" style="font-weight:600;font-size:15px;">Wird vorbereitet…</div>
+        <div class="progress-bar"><div id="progressFill" class="progress-fill" style="width:10%"></div></div>
+      </div>
+
+      <div id="errorBox" class="error-msg hidden"></div>
+
+      <div id="resultWrap" class="result-wrap hidden">
+        <video id="resultVideo" controls></video>
+        <div class="result-actions">
+          <button class="sec-btn" onclick="openResultFolder()">Im Finder öffnen</button>
+          <button class="link-btn" onclick="resetForm()">Neues Video machen</button>
+        </div>
+      </div>
     </div>
 
-    <section id="tab-videos">
-      <div class="card">
-        <h2>Neues Video starten</h2>
-        <div class="row">
-          <input id="newJobName" type="text" placeholder="Name (z. B. erstes-video)" />
-          <select id="newJobFormat">
-            <option value="16:9">YouTube Querformat (16:9)</option>
-            <option value="9:16">Hochkant Short (9:16)</option>
-          </select>
-          <button class="accent" onclick="createJob()">+ Video anlegen</button>
-        </div>
-        <div class="muted" style="margin-top:8px;">Nur Buchstaben, Zahlen, <code>-</code> oder <code>_</code>. Alle eigenen Projekte landen privat in <code>jobs/</code>.</div>
-      </div>
-
-      <div class="card">
-        <h2>Vorhandene Projekte</h2>
-        <div id="jobList" class="job-list"></div>
-        <div id="jobDetail"></div>
-      </div>
-    </section>
-
-    <section id="tab-style" class="hidden">
-      <div class="card">
-        <h2>Aktives Aussehen &amp; Charakter</h2>
-        <div id="styleSummary" class="muted"></div>
-        <div class="row" style="margin-top:12px;">
-          <button class="secondary" onclick="openFinder('', 'brand')">Ordner <code>brand/</code> im Finder öffnen</button>
-          <button id="initBrandBtn" class="accent hidden" onclick="initBrand()">Eigenes Stil-Profil anlegen</button>
-        </div>
-        <h3 style="margin:18px 0 6px;font-size:15px;">Aktive Farben</h3>
-        <div id="swatches" class="swatches"></div>
-        <h3 style="margin:18px 0 6px;font-size:15px;">Verfügbare Charakter-Posen</h3>
-        <div id="posesGrid" class="poses-grid"></div>
-      </div>
-    </section>
-
-    <section id="tab-guide" class="hidden">
-      <div class="grid-2">
-        <div class="card">
-          <h2>So funktioniert ein Video in 3 Schritten</h2>
-          <ol style="padding-left:18px;margin:8px 0 0;">
-            <li><strong>Projekt anlegen:</strong> Oben einen Namen eintippen und auf „+ Video anlegen“ klicken.</li>
-            <li><strong>Stimme säubern (optional):</strong> Deine Sprachaufnahme hochladen und automatisch Pausen &amp; Versprecher herausschneiden lassen.</li>
-            <li><strong>Vorschau &amp; Bauen:</strong> Einzelne Szenen als Bild prüfen und am Ende mit einem Klick als fertiges Video (<code>.mp4</code>) speichern.</li>
-          </ol>
-        </div>
-        <div class="card">
-          <h2>Was ist öffentlich vs. privat?</h2>
-          <p class="muted">Wie eine Küche und deine geheimen Zutaten:</p>
-          <ul style="padding-left:18px;margin:8px 0 0;font-size:14px;">
-            <li><strong>Öffentlich auf GitHub:</strong> Die Technik (<code>studio</code>, <code>editorial/</code>, <code>scripts/</code>, <code>app/</code>) und das neutrale Demo-Beispiel (<code>themes/demo/</code>).</li>
-            <li><strong>Immer privat bei dir (<code>.gitignore</code>):</strong> Alles in <code>brand/</code> (deine Farben, Figur, Banner), <code>regeln/</code> und deine Videos in <code>jobs/</code>.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <div id="taskBar" class="task-bar hidden">
-      <div class="row" style="justify-content:space-between;">
-        <strong id="taskTitle">Läuft…</strong>
-        <span id="taskStatus" class="badge">aktiv</span>
-      </div>
-      <pre id="taskLog"></pre>
+    <div id="recentWrap" class="recent hidden">
+      <div class="recent-title">Letzte fertige Videos</div>
+      <div id="recentList" class="recent-list"></div>
     </div>
   </div>
 
   <script>
-    let STATE = null;
-    let ACTIVE_JOB = localStorage.getItem('studio_active_job') || 'demo';
-    let POLL_TIMER = null;
+    let SELECTED_FILE = null;
+    let FORMAT = '16:9';
+    let ACTIVE_RESULT_JOB = '';
+    let POLL = null;
 
-    function showTab(id, btn) {
-      document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
-      document.getElementById('tab-' + id).classList.remove('hidden');
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      if (btn) btn.classList.add('active');
+    const dz = document.getElementById('dropzone');
+    const fi = document.getElementById('fileInput');
+
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => {
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]);
+    });
+    fi.addEventListener('change', () => {
+      if (fi.files && fi.files[0]) pickFile(fi.files[0]);
+    });
+
+    function cleanName(fname) {
+      return fname.replace(/\.[^.]+$/, '').toLowerCase()
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+        .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'mein-video';
     }
 
-    async function loadState() {
+    function pickFile(file) {
+      SELECTED_FILE = file;
+      const lbl = document.getElementById('fileLabel');
+      lbl.textContent = file.name;
+      lbl.classList.remove('hidden');
+      const nameInput = document.getElementById('jobName');
+      if (!nameInput.value.trim()) nameInput.value = cleanName(file.name);
+      document.getElementById('createBtn').disabled = false;
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function setFormat(fmt) {
+      FORMAT = fmt;
+      document.getElementById('fmt169').classList.toggle('active', fmt === '16:9');
+      document.getElementById('fmt916').classList.toggle('active', fmt === '9:16');
+    }
+
+    async function refreshState() {
       const res = await fetch('/api/state');
-      STATE = await res.json();
-      renderHeader();
-      renderJobs();
-      renderStyle();
-      renderTask(STATE.task);
-    }
+      const data = await res.json();
+      const th = data.status.theme || {};
+      document.getElementById('brandName').textContent = th.brandName || 'Studio';
+      document.title = (th.brandName || 'Studio');
 
-    function renderHeader() {
-      const st = STATE.status;
-      const th = st.theme || {};
-      document.getElementById('brandTitle').textContent = (th.brandName || 'Video Studio');
-      document.title = (th.brandName || 'Video Studio') + ' — Übersicht';
-      document.getElementById('readyDot').className = 'dot ' + (st.ready ? 'ok' : 'warn');
-      document.getElementById('readyText').textContent = st.ready ? 'Bereit' : 'Einrichtung nötig';
-      document.getElementById('themePill').textContent = th._isPrivateBrand ? 'Privater Stil aktiv' : 'Öffentliche Demo aktiv';
-    }
-
-    function renderJobs() {
-      const jobs = STATE.jobs || [];
-      const list = document.getElementById('jobList');
-      list.innerHTML = '';
-      if (!jobs.find(j => j.name === ACTIVE_JOB) && jobs.length) ACTIVE_JOB = jobs[0].name;
-      jobs.forEach(j => {
-        const b = document.createElement('button');
-        b.className = 'job-chip' + (j.name === ACTIVE_JOB ? ' active' : '');
-        b.textContent = j.isDemo ? 'Beispiel-Video (Demo)' : `${j.name} (${j.format})`;
-        b.onclick = () => { ACTIVE_JOB = j.name; localStorage.setItem('studio_active_job', j.name); renderJobs(); };
-        list.appendChild(b);
-      });
-
-      const job = jobs.find(j => j.name === ACTIVE_JOB);
-      const det = document.getElementById('jobDetail');
-      if (!job) { det.innerHTML = '<p class="muted">Noch kein Video angelegt.</p>'; return; }
-
-      const ts = Date.now();
-      let audioHtml = '';
-      if (!job.isDemo) {
-        const rawSel = job.rawFiles.length
-          ? `<select id="rawSelect">${job.rawFiles.map(f => `<option value="${f}">${f}</option>`).join('')}</select>
-             <button class="secondary" onclick="cleanAudio('${job.name}')">Stimme säubern &amp; kürzen</button>`
-          : '<span class="muted">Noch keine Sprachaufnahme hochgeladen.</span>';
-        audioHtml = `
-          <div class="step-box">
-            <div class="step-head">
-              <span class="step-title">Schritt 1 · Stimme aufnehmen &amp; säubern</span>
-              <span class="badge ${job.hasAudio ? 'done' : ''}">${job.hasAudio ? 'Audio bereit' : 'offen'}</span>
-            </div>
-            <div class="row">
-              <input type="file" id="audioInput" accept=".wav,.m4a,.mp3,.mp4" onchange="uploadAudio('${job.name}')" />
-              ${rawSel}
-            </div>
-            ${job.hasAudio ? `<audio controls src="/media/job?job=${encodeURIComponent(job.name)}&kind=audio&t=${ts}"></audio>` : ''}
-          </div>`;
+      const hr = document.getElementById('headerRight');
+      if (data.status.ready) {
+        hr.innerHTML = `<span class="status-pill"><span class="dot"></span>Bereit</span>`;
+      } else {
+        hr.innerHTML = `<button class="setup-btn" onclick="runSetup()">Einmal einrichten</button>`;
       }
 
-      const scenesHtml = job.chapters.map(ch => `
-        <div class="scene-card">
-          ${ch.hasPreview
-            ? `<img src="/media/job?job=${encodeURIComponent(job.name)}&kind=preview&idx=${ch.idx}&t=${ts}" alt="Szene ${ch.idx}" />`
-            : `<div class="scene-placeholder">Noch keine Vorschau</div>`}
-          <div style="font-weight:600;font-size:13px;">Szene ${ch.idx}: ${ch.title}</div>
-          <div class="muted" style="margin-bottom:8px;">${ch.start.toFixed(1)}s – ${ch.end.toFixed(1)}s</div>
-          <button class="secondary" style="width:100%;" onclick="renderScene('${job.name}', ${ch.idx})">Vorschau rendern</button>
-        </div>`).join('');
+      const jobs = data.jobs || [];
+      const rw = document.getElementById('recentWrap');
+      const rl = document.getElementById('recentList');
+      if (jobs.length) {
+        rw.classList.remove('hidden');
+        rl.innerHTML = '';
+        jobs.forEach(j => {
+          const b = document.createElement('button');
+          b.className = 'recent-chip';
+          b.textContent = j.name;
+          b.onclick = () => showResult(j.name);
+          rl.appendChild(b);
+        });
+      } else {
+        rw.classList.add('hidden');
+      }
 
-      det.innerHTML = `
-        ${audioHtml}
-        <div class="step-box">
-          <div class="step-head">
-            <span class="step-title">Schritt ${job.isDemo ? '1' : '2'} · Szenen ansehen (${job.chapters.length})</span>
-            <span class="badge done">${job.format}</span>
-          </div>
-          <div class="scenes-grid">${scenesHtml || '<span class="muted">Keine Szenen gefunden.</span>'}</div>
-        </div>
-        <div class="step-box">
-          <div class="step-head">
-            <span class="step-title">Schritt ${job.isDemo ? '2' : '3'} · Fertiges Video bauen</span>
-            <span class="badge ${job.hasFinal ? 'done' : ''}">${job.hasFinal ? 'Fertig' : 'noch nicht gebaut'}</span>
-          </div>
-          <div class="row">
-            <button class="accent" onclick="assembleJob('${job.name}')">Video zusammenbauen</button>
-            <button class="secondary" onclick="openFinder('${job.name}', 'job')">Im Finder öffnen</button>
-          </div>
-          ${job.hasFinal ? `<video controls src="/media/job?job=${encodeURIComponent(job.name)}&kind=final&t=${ts}"></video>` : ''}
-        </div>`;
+      applyTask(data.task);
     }
 
-    function renderStyle() {
-      const st = STATE.status;
-      const th = st.theme || {};
-      const pal = th.palette || {};
-      document.getElementById('styleSummary').textContent = th._isPrivateBrand
-        ? `Aktive Konfiguration: ${th._themeFile} (privat, wird nicht auf GitHub hochgeladen) · Posen-Ordner: ${st.posesDirRel}`
-        : `Aktuell läuft die neutrale Open-Source-Demo (${th._themeFile}). Klicke rechts, um dein eigenes privates Stil-Profil anzulegen.`;
-      document.getElementById('initBrandBtn').classList.toggle('hidden', !!th._isPrivateBrand);
+    function applyTask(task) {
+      const pw = document.getElementById('progressWrap');
+      const eb = document.getElementById('errorBox');
+      const btn = document.getElementById('createBtn');
 
-      const sw = document.getElementById('swatches');
-      sw.innerHTML = Object.entries(pal).slice(0, 10).map(([k, v]) => `
-        <div class="swatch"><span class="swatch-color" style="background:${v}"></span><strong>${k}</strong><span class="muted">${v}</span></div>`
-      ).join('');
+      if (!task || task.status === 'idle') {
+        pw.classList.add('hidden');
+        return;
+      }
 
-      const pg = document.getElementById('posesGrid');
-      pg.innerHTML = (st.poses || []).map(f => `
-        <div class="pose-card">
-          <img src="/media/pose?file=${encodeURIComponent(f)}" alt="${f}" />
-          <div style="font-size:12px;font-weight:600;word-break:break-word;">${f.replace('.png','')}</div>
-        </div>`
-      ).join('') || '<p class="muted">Noch keine PNG-Posen im Ordner.</p>';
-    }
-
-    function renderTask(task) {
-      const bar = document.getElementById('taskBar');
-      if (!task || task.status === 'idle') { bar.classList.add('hidden'); return; }
-      bar.classList.remove('hidden');
-      document.getElementById('taskTitle').textContent = task.label || 'Aufgabe';
-      document.getElementById('taskStatus').textContent = task.running ? 'läuft…' : (task.status === 'ok' ? 'fertig' : 'Fehler');
-      const log = document.getElementById('taskLog');
-      log.textContent = task.log || '';
-      log.scrollTop = log.scrollHeight;
-      if (task.running && !POLL_TIMER) {
-        POLL_TIMER = setInterval(pollTask, 900);
-      } else if (!task.running && POLL_TIMER) {
-        clearInterval(POLL_TIMER);
-        POLL_TIMER = null;
+      if (task.running) {
+        pw.classList.remove('hidden');
+        eb.classList.add('hidden');
+        btn.disabled = true;
+        document.getElementById('progressText').textContent = task.step || 'Wird erstellt…';
+        document.getElementById('progressFill').style.width = (task.progress || 15) + '%';
+        if (!POLL) POLL = setInterval(pollTask, 800);
+      } else {
+        if (POLL) { clearInterval(POLL); POLL = null; }
+        btn.disabled = !SELECTED_FILE;
+        if (task.status === 'ok') {
+          pw.classList.add('hidden');
+          if (task.job) showResult(task.job);
+        } else if (task.status === 'error') {
+          pw.classList.add('hidden');
+          eb.textContent = task.error || 'Etwas hat nicht geklappt.';
+          eb.classList.remove('hidden');
+        }
       }
     }
 
     async function pollTask() {
       const res = await fetch('/api/task');
       const t = await res.json();
-      renderTask(t);
-      if (!t.running) await loadState();
+      applyTask(t);
+      if (!t.running) await refreshState();
     }
 
-    async function postJson(url, body) {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    async function runSetup() {
+      await fetch('/api/setup', { method: 'POST' });
+      await refreshState();
+    }
+
+    async function startBuild() {
+      if (!SELECTED_FILE) return;
+      const job = cleanName(document.getElementById('jobName').value || SELECTED_FILE.name);
+      document.getElementById('jobName').value = job;
+      document.getElementById('resultWrap').classList.add('hidden');
+      document.getElementById('createBtn').disabled = true;
+      document.getElementById('progressWrap').classList.remove('hidden');
+      document.getElementById('progressText').textContent = 'Aufnahme wird hochgeladen…';
+      document.getElementById('progressFill').style.width = '8%';
+
+      const url = `/api/one-click?job=${encodeURIComponent(job)}&format=${encodeURIComponent(FORMAT)}&filename=${encodeURIComponent(SELECTED_FILE.name)}`;
+      const res = await fetch(url, { method: 'POST', body: SELECTED_FILE });
       const data = await res.json();
-      if (!res.ok && data.message) alert(data.message);
-      await loadState();
-      return data;
+      if (!res.ok) {
+        document.getElementById('errorBox').textContent = data.message || 'Start fehlgeschlagen.';
+        document.getElementById('errorBox').classList.remove('hidden');
+        document.getElementById('progressWrap').classList.add('hidden');
+        document.getElementById('createBtn').disabled = false;
+        return;
+      }
+      await refreshState();
     }
 
-    async function runSetup() { await postJson('/api/setup', {}); }
-    async function initBrand() { await postJson('/api/init-brand', {}); }
-    async function createJob() {
-      const name = document.getElementById('newJobName').value.trim();
-      const format = document.getElementById('newJobFormat').value;
-      const r = await postJson('/api/new-job', { name, format });
-      if (r.ok) { ACTIVE_JOB = name; localStorage.setItem('studio_active_job', name); document.getElementById('newJobName').value = ''; await loadState(); }
+    function showResult(job) {
+      ACTIVE_RESULT_JOB = job;
+      const rw = document.getElementById('resultWrap');
+      const v = document.getElementById('resultVideo');
+      v.src = `/media/job?job=${encodeURIComponent(job)}&kind=final&t=${Date.now()}`;
+      rw.classList.remove('hidden');
     }
-    async function uploadAudio(job) {
-      const inp = document.getElementById('audioInput');
-      if (!inp.files || !inp.files[0]) return;
-      const file = inp.files[0];
-      const res = await fetch(`/api/upload-audio?job=${encodeURIComponent(job)}&filename=${encodeURIComponent(file.name)}`, {
-        method: 'POST', body: file
+
+    function resetForm() {
+      SELECTED_FILE = null;
+      fi.value = '';
+      document.getElementById('fileLabel').classList.add('hidden');
+      document.getElementById('jobName').value = '';
+      document.getElementById('createBtn').disabled = true;
+      document.getElementById('resultWrap').classList.add('hidden');
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    async function openResultFolder() {
+      if (!ACTIVE_RESULT_JOB) return;
+      await fetch('/api/open-finder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: ACTIVE_RESULT_JOB }),
       });
-      if (!res.ok) alert('Upload fehlgeschlagen');
-      await loadState();
     }
-    async function cleanAudio(job) {
-      const filename = document.getElementById('rawSelect').value;
-      await postJson('/api/clean-audio', { job, filename });
-    }
-    async function renderScene(job, idx) { await postJson('/api/render-scene', { job, idx }); }
-    async function assembleJob(job) { await postJson('/api/assemble', { job }); }
-    async function openFinder(job, target) { await postJson('/api/open-finder', { job, target }); }
 
-    loadState();
+    refreshState();
   </script>
 </body>
 </html>

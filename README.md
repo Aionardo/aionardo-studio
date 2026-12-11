@@ -12,8 +12,8 @@ Aufgebaut nach dem Prinzip **„Technik teilen, Stil schützen“**:
 
 ### Weg A: Mit Browser-Oberfläche (am einfachsten, ohne Terminal-Stress)
 1. Repository herunterladen (`git clone https://github.com/Aionardo/aionardo-studio.git` oder als ZIP).
-2. Im Ordner auf **`Studio starten.command`** doppelklicken *(oder `./studio app` im Terminal)*.
-3. Im Browser oben rechts auf **„Einrichten & Demo testen“** klicken – fertig.
+2. Im Ordner auf **`Studio starten.command`** (oder **`studio`**) doppelklicken – es öffnet sich direkt eine schlichte 1-Seiten-Oberfläche im Browser.
+3. Sprachaufnahme reinziehen → **„Fertiges Video erstellen“** klicken – fertig. *(Falls auf dem Mac noch etwas eingerichtet werden muss, erscheint oben rechts automatisch der Knopf „Einmal einrichten“.)*
 
 ### Weg B: Direkt im Terminal
 ```bash

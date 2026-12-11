@@ -69,12 +69,15 @@ run_menu() {
 
 CMD="${1:-}"
 if [[ -z "$CMD" ]]; then
-  if [[ -t 0 ]]; then run_menu; else usage; fi
-  exit 0
+  PY_RUN="${PY:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
+  exec "$PY_RUN" "$ROOT/app/server.py"
 fi
 shift || true
 
 case "$CMD" in
+  menu)
+    if [[ -t 0 ]]; then run_menu; else usage; fi
+    ;;
   app|ui)
     PY_RUN="${PY:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
     exec "$PY_RUN" "$ROOT/app/server.py" "$@"
