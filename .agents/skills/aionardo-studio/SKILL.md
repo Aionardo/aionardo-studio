@@ -9,7 +9,7 @@ Du steuerst die lokale Videoproduktion in diesem Repository über den Schnellsta
 
 ## Erste Schritte (wenn noch nichts eingerichtet ist)
 1. `./studio doctor` ausführen, um Swift, FFmpeg, Python und Assets zu prüfen (oder die lokale Oberfläche mit `./studio app` starten).
-2. Falls etwas fehlt oder das Studio neu geklont wurde: `./studio setup` ausführen (legt `.venv`, `brand/theme.json` aus Vorlagen und lokale SFX/Musik an, ohne bestehende Marken-Dateien zu überschreiben).
+2. Falls etwas fehlt oder das Studio neu geklont wurde: `./studio setup` ausführen (legt `.venv`, `brand/theme.json` aus Vorlagen und lokale SFX/Musik an, ohne bestehende Marken-Dateien zu überschreiben) oder direkt über **`Studio starten.command`** Kanalname + `avatar.png` einrichten (`scripts/auto_cutout.py` stellt Posen automatisch frei).
 3. Dem Nutzer alles in einfacher, laienfreundlicher Sprache erklären (auch auf `Studio starten.command` für die Browser-Oberfläche hinweisen).
 
 ## Standard-Ablauf für ein neues Video

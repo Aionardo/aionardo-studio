@@ -12,8 +12,9 @@ Aufgebaut nach dem Prinzip **„Technik teilen, Stil schützen“**:
 
 ### Weg A: Mit Browser-Oberfläche (am einfachsten, ohne Terminal-Stress)
 1. Repository herunterladen (`git clone https://github.com/Aionardo/aionardo-studio.git` oder als ZIP).
-2. Im Ordner auf **`Studio starten.command`** (oder **`studio`**) doppelklicken – es öffnet sich direkt eine schlichte 1-Seiten-Oberfläche im Browser.
-3. Sprachaufnahme reinziehen → **„Fertiges Video erstellen“** klicken – fertig. *(Falls auf dem Mac noch etwas eingerichtet werden muss, erscheint oben rechts automatisch der Knopf „Einmal einrichten“.)*
+2. Im Ordner auf **`Studio starten.command`** doppelklicken – dein Browser öffnet die Studio-Oberfläche.
+3. **Beim ersten Start (ca. 1 Minute):** Kanalname eingeben, dein **`avatar.png`** reinziehen und Look wählen (Hintergrund wird automatisch freigestellt).
+4. **Für jedes Video:** Sprachaufnahme reinziehen → **„Fertiges Video erstellen“** klicken → fertig. *(Weitere Posen & Farben kannst du jederzeit über „Avatar & Stil“ hinzufügen.)*
 
 ### Weg B: Direkt im Terminal
 ```bash
@@ -27,9 +28,9 @@ cd aionardo-studio
 
 ## So entsteht ein Video (3 Schritte)
 
-1. **Projekt anlegen:** Namen eingeben und Querformat (`16:9`) oder Hochkant-Short (`9:16`) wählen.
-2. **Stimme säubern:** Sprachaufnahme hochladen — Stille, Pausen und Versprecher werden automatisch herausgeschnitten und auf YouTube-Lautstärke gebracht.
-3. **Vorschau & Bauen:** Jede Szene einzeln als Bild prüfen und am Ende mit einem Klick als fertiges Video (`.mp4`) speichern.
+1. **Einmalig einrichten:** Kanalname + dein `avatar.png` reinziehen (`scripts/auto_cutout.py` entfernt Hintergründe automatisch).
+2. **Stimme reinziehen:** Sprachaufnahme hochladen — Stille, Pausen und Versprecher werden automatisch herausgeschnitten und auf YouTube-Lautstärke gebracht.
+3. **Fertig:** Das Video (Querformat `16:9` oder Short `9:16`) wird mit Szenen, animierten Karten und Sound als `.mp4` gebaut und lässt sich direkt ansehen.
 
 ---
 

@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AIonardo Studio</title>
+  <title>Studio</title>
   <style>
     :root {
-      --bg: #F3F0EA;
+      --bg: #F2F0EC;
+      --surface: #FAF8F4;
       --card: #FFFDF9;
-      --border: #E0D9CD;
+      --border: #D8D1C5;
       --ink: #1E1B18;
-      --muted: #70685F;
+      --muted: #6B635B;
       --accent: #DC7859;
-      --ok: #3B7A57;
+      --ok: #4E7A58;
     }
     * { box-sizing: border-box; }
     body {
@@ -21,64 +22,104 @@
       background: var(--bg);
       color: var(--ink);
       min-height: 100vh;
+      transition: background 0.2s ease, color 0.2s ease;
     }
-    .page { max-width: 720px; margin: 0 auto; padding: 36px 20px 64px; }
+    .page { max-width: 720px; margin: 0 auto; padding: 34px 20px 64px; }
     header {
-      display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 26px; flex-wrap: wrap;
     }
-    h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-    .status-pill {
+    .brand-head { display: flex; align-items: center; gap: 12px; }
+    .brand-avatar {
+      width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); object-fit: contain; padding: 3px;
+    }
+    h1 { margin: 0; font-size: 25px; font-weight: 700; letter-spacing: -0.02em; }
+    .head-actions { display: flex; align-items: center; gap: 10px; }
+
+    .status-pill, .ghost-btn {
       display: inline-flex; align-items: center; gap: 8px;
       font-size: 13px; font-weight: 600; color: var(--muted);
-      background: var(--card); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border); padding: 7px 13px; border-radius: 999px;
     }
+    .ghost-btn { color: var(--ink); cursor: pointer; }
+    .ghost-btn:hover { border-color: var(--accent); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
     .dot.warn { background: #C26B27; }
+    .setup-btn {
+      padding: 8px 14px; font-size: 13px; font-weight: 600; border: 0;
+      border-radius: 999px; background: var(--ink); color: var(--card); cursor: pointer;
+    }
 
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 18px;
-      padding: 28px; box-shadow: 0 6px 24px rgba(30, 27, 24, 0.05);
+      padding: 28px; box-shadow: 0 6px 24px rgba(30, 27, 24, 0.06);
     }
+    .card-lead { margin: 0 0 20px; font-size: 15px; color: var(--muted); line-height: 1.5; }
+    .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 8px; }
 
     .dropzone {
-      border: 2px dashed #CFC7B8; border-radius: 14px; padding: 44px 24px;
-      text-align: center; cursor: pointer; background: #FAF7F1; transition: 0.15s ease;
+      border: 2px dashed var(--border); border-radius: 14px; padding: 40px 22px;
+      text-align: center; cursor: pointer; background: var(--surface); transition: 0.15s ease;
     }
-    .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: #FFF6F2; }
-    .drop-title { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent); }
+    .drop-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
     .drop-sub { font-size: 14px; color: var(--muted); }
     .file-picked {
       margin-top: 12px; display: inline-block; padding: 6px 14px; border-radius: 999px;
-      background: #EFEAE0; font-size: 13px; font-weight: 600;
+      background: var(--bg); font-size: 13px; font-weight: 600; border: 1px solid var(--border);
+    }
+    .avatar-preview {
+      max-height: 128px; max-width: 140px; border-radius: 10px; margin: 10px auto 4px; display: block; object-fit: contain;
     }
 
-    .options {
-      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px;
+    input[type="text"], .options input {
+      width: 100%; padding: 12px 14px; font-size: 15px; border-radius: 11px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
     }
-    .options input {
-      flex: 1 1 220px; padding: 12px 14px; font-size: 15px; border-radius: 11px;
-      border: 1px solid var(--border); background: #FFF; color: var(--ink);
-    }
-    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 11px; overflow: hidden; background: #F5F2EB; }
+    .options { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px; }
+    .options input { flex: 1 1 220px; width: auto; }
+
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 11px; overflow: hidden; background: var(--surface); }
     .seg button {
       border: 0; background: transparent; padding: 11px 14px; font-size: 13px; font-weight: 600;
       color: var(--muted); cursor: pointer;
     }
-    .seg button.active { background: var(--ink); color: #FFF; }
+    .seg button.active { background: var(--ink); color: var(--card); }
+
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .preset-tile {
+      display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 8px;
+      border-radius: 12px; border: 2px solid var(--border); background: var(--surface);
+      cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink);
+    }
+    .preset-tile.active { border-color: var(--accent); }
+    .preset-swatch {
+      width: 34px; height: 22px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, 0.14);
+      display: flex; align-items: center; justify-content: flex-end; padding: 3px;
+    }
+    .preset-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    .accent-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .accent-row input[type="color"] {
+      width: 42px; height: 34px; padding: 2px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); cursor: pointer;
+    }
+    .chip-toggle {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .chip-toggle.active { border-color: var(--accent); color: var(--ink); }
 
     .main-btn {
-      width: 100%; margin-top: 18px; padding: 16px 20px; font-size: 17px; font-weight: 700;
+      width: 100%; margin-top: 20px; padding: 15px 20px; font-size: 17px; font-weight: 700;
       border: 0; border-radius: 12px; background: var(--accent); color: #FFF; cursor: pointer;
     }
     .main-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .setup-btn {
-      padding: 7px 14px; font-size: 13px; font-weight: 600; border: 0;
-      border-radius: 999px; background: var(--ink); color: #FFF; cursor: pointer;
-    }
 
     .progress-wrap { margin-top: 22px; text-align: center; }
     .progress-bar {
-      width: 100%; height: 10px; background: #EAE4D9; border-radius: 999px; overflow: hidden; margin-top: 10px;
+      width: 100%; height: 10px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; overflow: hidden; margin-top: 10px;
     }
     .progress-fill { height: 100%; background: var(--accent); transition: width 0.35s ease; }
 
@@ -86,9 +127,10 @@
     video { width: 100%; border-radius: 12px; background: #000; display: block; }
     .result-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
     .sec-btn {
-      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
-      background: #F6F3EC; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
     }
+    .sec-btn:hover { border-color: var(--accent); }
     .link-btn {
       background: none; border: 0; color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; padding: 0;
     }
@@ -98,20 +140,101 @@
     .recent-list { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
     .recent-chip {
       padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--card); font-size: 13px; font-weight: 600; cursor: pointer;
+      background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(20, 18, 16, 0.5);
+      display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 40;
+    }
+    .modal-card {
+      width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto;
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 24px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .modal-head h2 { margin: 0; font-size: 20px; }
+    .section-sep { border-top: 1px solid var(--border); margin: 22px 0; padding-top: 20px; }
+
+    .pose-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 12px; margin-top: 14px; }
+    .pose-card {
+      border: 1.5px dashed var(--border); border-radius: 14px; padding: 12px;
+      background: var(--surface); display: flex; flex-direction: column; gap: 8px; position: relative;
+    }
+    .pose-card.filled { border-style: solid; }
+    .pose-card.drag { border-color: var(--accent); }
+    .pose-thumb-wrap {
+      height: 118px; display: flex; align-items: center; justify-content: center;
+      border-radius: 10px; background: var(--bg); overflow: hidden;
+    }
+    .pose-thumb-wrap img { max-height: 110px; max-width: 100%; object-fit: contain; }
+    .pose-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 10px; }
+    .pose-title { font-size: 14px; font-weight: 700; }
+    .pose-hint { font-size: 12px; color: var(--muted); line-height: 1.35; flex: 1; }
+    .pose-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mini-btn {
+      flex: 1 1 auto; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .mini-btn:hover { border-color: var(--accent); }
+    .pose-del {
+      position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--card); color: var(--muted);
+      font-size: 13px; line-height: 1; cursor: pointer;
+    }
+
+    .notice-box {
+      margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface);
+      border: 1px solid var(--border); font-size: 13px; line-height: 1.45; color: var(--ink);
     }
     .error-msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #FCECE8; color: #8E2B18; font-size: 14px; }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
+    @media (max-width: 560px) { .preset-row { grid-template-columns: repeat(2, 1fr); } }
   </style>
 </head>
 <body>
   <div class="page">
     <header>
-      <h1 id="brandName">AIonardo</h1>
-      <div id="headerRight"></div>
+      <div class="brand-head">
+        <img id="headerAvatar" class="brand-avatar hidden" alt="Avatar" />
+        <h1 id="brandName">Dein Studio</h1>
+      </div>
+      <div id="headerRight" class="head-actions"></div>
     </header>
 
-    <div class="card">
+    <!-- Ansicht 1: Einmaliges Einrichten für neue YouTuber (nur Kanalname + avatar.png) -->
+    <div id="onboardingCard" class="card hidden">
+      <h2 style="margin:0 0 6px;font-size:21px;">Starte deinen Kanal</h2>
+      <p class="card-lead">Du brauchst nur deinen Kanalnamen und ein Bild deiner Figur. Danach ziehst du einfach deine Sprachaufnahme rein und bekommst ein fertiges Video.</p>
+
+      <label class="field-label" for="onbName">1. Wie heißt dein Kanal?</label>
+      <input id="onbName" type="text" placeholder="z. B. Mein Wissenskanal" value="Mein Kanal" />
+
+      <label class="field-label">2. Dein Charakter-Bild (avatar.png)</label>
+      <input type="file" id="onbFileInput" accept=".png,.jpg,.jpeg,.webp" class="hidden" />
+      <div id="onbDropzone" class="dropzone" onclick="document.getElementById('onbFileInput').click()">
+        <img id="onbPreview" class="avatar-preview hidden" alt="Vorschau" />
+        <div class="drop-title" id="onbDropTitle">avatar.png hier reinziehen</div>
+        <div class="drop-sub">oder klicken — Hintergrund wird automatisch entfernt</div>
+        <div id="onbFileLabel" class="file-picked hidden"></div>
+      </div>
+
+      <label class="field-label">3. Hintergrund &amp; Look wählen</label>
+      <div id="onbPresetRow" class="preset-row"></div>
+      <div class="accent-row">
+        <button id="onbAutoAccent" type="button" class="chip-toggle active" onclick="toggleOnbAutoAccent(true)">Akzentfarbe aus Figur erkennen</button>
+        <input id="onbColorPicker" type="color" value="#DC7859" onchange="toggleOnbAutoAccent(false)" title="Eigene Akzentfarbe wählen" />
+      </div>
+
+      <button id="onbSaveBtn" class="main-btn" onclick="saveOnboarding()" disabled>Studio einrichten</button>
+      <div id="onbBusy" class="progress-wrap hidden">
+        <div style="font-weight:600;font-size:15px;">Figur wird freigestellt &amp; Studio vorbereitet…</div>
+      </div>
+      <div id="onbError" class="error-msg hidden"></div>
+    </div>
+
+    <!-- Ansicht 2: Ruhige 1-Seiten-App für fertige Videos -->
+    <div id="studioCard" class="card hidden">
       <input type="file" id="fileInput" accept=".wav,.m4a,.mp3,.mp4" class="hidden" />
       <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
         <div class="drop-title">Sprachaufnahme hier reinziehen</div>
@@ -151,22 +274,79 @@
     </div>
   </div>
 
+  <!-- Kompaktes Fenster: Avatar-Posen & Stil anpassen -->
+  <div id="styleModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeStyleModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Avatar &amp; Stil</h2>
+        <button class="sec-btn" type="button" onclick="closeStyleModal()">Fertig</button>
+      </div>
+
+      <label class="field-label" for="editBrandName" style="margin-top:0;">Kanalname</label>
+      <input id="editBrandName" type="text" />
+
+      <label class="field-label">Hintergrund &amp; Akzentfarbe</label>
+      <div id="editPresetRow" class="preset-row"></div>
+      <div class="accent-row">
+        <span style="font-size:13px;color:var(--muted);">Akzentfarbe:</span>
+        <input id="editColorPicker" type="color" value="#DC7859" />
+        <button class="sec-btn" type="button" onclick="saveStyleChanges()">Stil speichern</button>
+        <span id="styleSavedMsg" class="hidden" style="font-size:13px;color:var(--ok);font-weight:600;">Gespeichert</span>
+      </div>
+
+      <div class="section-sep">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:16px;">Figuren-Posen</strong>
+            <div style="font-size:13px;color:var(--muted);margin-top:3px;">
+              Schon mit deiner Standard-Figur laufen alle Videos. Weitere Posen machen Szenen lebendiger — Bilder einfach hier reinziehen.
+            </div>
+          </div>
+          <button class="sec-btn" type="button" onclick="uploadCustomPosePrompt()">+ Eigene Pose</button>
+        </div>
+
+        <input type="file" id="poseFileInput" accept=".png,.jpg,.jpeg,.webp" class="hidden" />
+        <div id="poseGrid" class="pose-grid"></div>
+        <div id="poseInfoBox" class="notice-box hidden"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    let STATE = null;
     let SELECTED_FILE = null;
+    let ONB_FILE = null;
+    let ONB_PRESET = 'alabaster';
+    let ONB_AUTO_ACCENT = true;
+    let EDIT_PRESET = 'alabaster';
+    let ACTIVE_POSE_TARGET = 'standard';
     let FORMAT = '16:9';
     let ACTIVE_RESULT_JOB = '';
     let POLL = null;
 
-    const dz = document.getElementById('dropzone');
-    const fi = document.getElementById('fileInput');
+    window.addEventListener('dragover', e => e.preventDefault());
+    window.addEventListener('drop', e => e.preventDefault());
 
-    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
-    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
-    dz.addEventListener('drop', e => {
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]);
-    });
-    fi.addEventListener('change', () => {
-      if (fi.files && fi.files[0]) pickFile(fi.files[0]);
+    function bindDrop(el, onFile) {
+      ['dragenter', 'dragover'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.add('drag'); }));
+      ['dragleave', 'drop'].forEach(ev => el.addEventListener(ev, e => { e.preventDefault(); el.classList.remove('drag'); }));
+      el.addEventListener('drop', e => {
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    const fi = document.getElementById('fileInput');
+    bindDrop(document.getElementById('dropzone'), pickAudioFile);
+    fi.addEventListener('change', () => { if (fi.files[0]) pickAudioFile(fi.files[0]); });
+
+    const onbFi = document.getElementById('onbFileInput');
+    bindDrop(document.getElementById('onbDropzone'), pickOnboardingAvatar);
+    onbFi.addEventListener('change', () => { if (onbFi.files[0]) pickOnboardingAvatar(onbFi.files[0]); });
+
+    const poseFi = document.getElementById('poseFileInput');
+    poseFi.addEventListener('change', () => {
+      if (poseFi.files[0]) uploadPoseFile(ACTIVE_POSE_TARGET, poseFi.files[0]);
+      poseFi.value = '';
     });
 
     function cleanName(fname) {
@@ -175,7 +355,80 @@
         .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'mein-video';
     }
 
-    function pickFile(file) {
+    function applyThemeColors(th) {
+      const p = (th && th.palette) || {};
+      const r = document.documentElement.style;
+      if (p.bgBase) r.setProperty('--bg', p.bgBase);
+      if (p.bgLight) r.setProperty('--surface', p.bgLight);
+      if (p.paper) r.setProperty('--card', p.paper);
+      if (p.paperEdge) r.setProperty('--border', p.paperEdge);
+      if (p.ink) r.setProperty('--ink', p.ink);
+      if (p.inkMuted) r.setProperty('--muted', p.inkMuted);
+      if (p.accent) r.setProperty('--accent', p.accent);
+      if (p.ok) r.setProperty('--ok', p.ok);
+    }
+
+    function renderPresetTiles(containerId, activeId, onPick) {
+      const box = document.getElementById(containerId);
+      const presets = (STATE && STATE.status && STATE.status.presets) || [];
+      box.innerHTML = '';
+      presets.forEach(pr => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset-tile' + (pr.id === activeId ? ' active' : '');
+        b.innerHTML = `
+          <span class="preset-swatch" style="background:${pr.bgBase};">
+            <span class="preset-dot" style="background:${pr.accent};"></span>
+          </span>
+          <span>${pr.label}</span>`;
+        b.onclick = () => onPick(pr);
+        box.appendChild(b);
+      });
+    }
+
+    function pickOnboardingAvatar(file) {
+      ONB_FILE = file;
+      const lbl = document.getElementById('onbFileLabel');
+      lbl.textContent = file.name;
+      lbl.classList.remove('hidden');
+      document.getElementById('onbDropTitle').textContent = 'Bild ausgewählt';
+      const prev = document.getElementById('onbPreview');
+      prev.src = URL.createObjectURL(file);
+      prev.classList.remove('hidden');
+      document.getElementById('onbSaveBtn').disabled = false;
+      document.getElementById('onbError').classList.add('hidden');
+    }
+
+    function toggleOnbAutoAccent(auto) {
+      ONB_AUTO_ACCENT = auto;
+      document.getElementById('onbAutoAccent').classList.toggle('active', auto);
+    }
+
+    async function saveOnboarding() {
+      if (!ONB_FILE) return;
+      const btn = document.getElementById('onbSaveBtn');
+      const busy = document.getElementById('onbBusy');
+      const err = document.getElementById('onbError');
+      btn.disabled = true;
+      busy.classList.remove('hidden');
+      err.classList.add('hidden');
+
+      const name = document.getElementById('onbName').value.trim() || 'Mein Kanal';
+      const accent = ONB_AUTO_ACCENT ? 'auto' : document.getElementById('onbColorPicker').value;
+      const url = `/api/setup-brand?name=${encodeURIComponent(name)}&preset=${encodeURIComponent(ONB_PRESET)}&accent=${encodeURIComponent(accent)}&filename=${encodeURIComponent(ONB_FILE.name)}`;
+      const res = await fetch(url, { method: 'POST', body: ONB_FILE });
+      const data = await res.json();
+      busy.classList.add('hidden');
+      if (!res.ok || !data.ok) {
+        btn.disabled = false;
+        err.textContent = data.message || 'Einrichtung fehlgeschlagen.';
+        err.classList.remove('hidden');
+        return;
+      }
+      await refreshState();
+    }
+
+    function pickAudioFile(file) {
       SELECTED_FILE = file;
       const lbl = document.getElementById('fileLabel');
       lbl.textContent = file.name;
@@ -192,21 +445,66 @@
       document.getElementById('fmt916').classList.toggle('active', fmt === '9:16');
     }
 
+    function renderOnbPresets() {
+      renderPresetTiles('onbPresetRow', ONB_PRESET, pr => {
+        ONB_PRESET = pr.id;
+        document.getElementById('onbColorPicker').value = pr.accent;
+        renderOnbPresets();
+      });
+    }
+
     async function refreshState() {
       const res = await fetch('/api/state');
       const data = await res.json();
-      const th = data.status.theme || {};
-      document.getElementById('brandName').textContent = th.brandName || 'Studio';
-      document.title = (th.brandName || 'Studio');
+      STATE = data;
+      const st = data.status;
+      const th = st.theme || {};
+      applyThemeColors(th);
 
-      const hr = document.getElementById('headerRight');
-      if (data.status.ready) {
-        hr.innerHTML = `<span class="status-pill"><span class="dot"></span>Bereit</span>`;
+      const brandTitle = st.hasBrand ? (th.brandName || 'Mein Kanal') : 'Studio einrichten';
+      document.getElementById('brandName').textContent = brandTitle;
+      document.title = brandTitle;
+
+      const av = document.getElementById('headerAvatar');
+      if (st.hasBrand && st.poses && st.poses.length) {
+        av.src = `/media/pose?file=${encodeURIComponent(st.poses[0])}&t=${Date.now()}`;
+        av.classList.remove('hidden');
       } else {
-        hr.innerHTML = `<button class="setup-btn" onclick="runSetup()">Einmal einrichten</button>`;
+        av.classList.add('hidden');
       }
 
-      const jobs = data.jobs || [];
+      const hr = document.getElementById('headerRight');
+      hr.innerHTML = '';
+      if (st.hasBrand) {
+        const b = document.createElement('button');
+        b.className = 'ghost-btn';
+        b.type = 'button';
+        b.textContent = 'Avatar & Stil';
+        b.onclick = openStyleModal;
+        hr.appendChild(b);
+      }
+      if (st.ready) {
+        const pill = document.createElement('span');
+        pill.className = 'status-pill';
+        pill.innerHTML = '<span class="dot"></span>Bereit';
+        hr.appendChild(pill);
+      } else {
+        const sb = document.createElement('button');
+        sb.className = 'setup-btn';
+        sb.type = 'button';
+        sb.textContent = 'System einrichten';
+        sb.onclick = runSetup;
+        hr.appendChild(sb);
+      }
+
+      document.getElementById('onboardingCard').classList.toggle('hidden', st.hasBrand);
+      document.getElementById('studioCard').classList.toggle('hidden', !st.hasBrand);
+
+      if (!st.hasBrand) {
+        renderOnbPresets();
+      }
+
+      const jobs = st.hasBrand ? (data.jobs || []) : [];
       const rw = document.getElementById('recentWrap');
       const rl = document.getElementById('recentList');
       if (jobs.length) {
@@ -223,7 +521,146 @@
         rw.classList.add('hidden');
       }
 
+      if (!document.getElementById('styleModal').classList.contains('hidden')) {
+        renderStyleModal();
+      }
       applyTask(data.task);
+    }
+
+    function openStyleModal() {
+      const th = (STATE && STATE.status && STATE.status.theme) || {};
+      document.getElementById('editBrandName').value = th.brandName || 'Mein Kanal';
+      EDIT_PRESET = th.preset || 'alabaster';
+      document.getElementById('editColorPicker').value = (th.palette && th.palette.accent) || '#DC7859';
+      document.getElementById('styleSavedMsg').classList.add('hidden');
+      document.getElementById('poseInfoBox').classList.add('hidden');
+      renderStyleModal();
+      document.getElementById('styleModal').classList.remove('hidden');
+    }
+
+    function closeStyleModal() {
+      document.getElementById('styleModal').classList.add('hidden');
+    }
+
+    function renderStyleModal() {
+      renderPresetTiles('editPresetRow', EDIT_PRESET, pr => {
+        EDIT_PRESET = pr.id;
+        document.getElementById('editColorPicker').value = pr.accent;
+        renderStyleModal();
+      });
+
+      const grid = document.getElementById('poseGrid');
+      const st = STATE.status;
+      const existing = new Set(st.poses || []);
+      const slots = [...(st.poseSlots || [])];
+      (st.poses || []).forEach(p => {
+        if (!slots.some(s => s.id === p)) {
+          slots.push({ id: p, title: p, hint: 'Eigene Pose', prompt: '' });
+        }
+      });
+
+      grid.innerHTML = '';
+      slots.forEach(slot => {
+        const has = existing.has(slot.id);
+        const card = document.createElement('div');
+        card.className = 'pose-card' + (has ? ' filled' : '');
+
+        const delBtn = (has && slot.id !== 'standard')
+          ? `<button class="pose-del" type="button" title="Pose entfernen" onclick="deletePose('${slot.id}')">×</button>`
+          : '';
+
+        const thumb = has
+          ? `<img src="/media/pose?file=${encodeURIComponent(slot.id)}&t=${Date.now()}" alt="${slot.id}" />`
+          : `<div class="pose-empty">Noch kein Bild<br>(einfach reinziehen)</div>`;
+
+        card.innerHTML = `
+          ${delBtn}
+          <div class="pose-thumb-wrap">${thumb}</div>
+          <div class="pose-title">${slot.title}</div>
+          <div class="pose-hint">${slot.hint}</div>
+          <div class="pose-btns">
+            <button class="mini-btn" type="button" onclick="pickPoseFile('${slot.id}')">${has ? 'Ersetzen' : 'Bild wählen'}</button>
+            ${slot.id !== 'standard' ? `<button class="mini-btn" type="button" onclick="requestPoseIdea('${slot.id}')">${st.drawThings ? 'KI erzeugen' : 'Prompt'}</button>` : ''}
+          </div>`;
+
+        bindDrop(card, file => uploadPoseFile(slot.id, file));
+        grid.appendChild(card);
+      });
+    }
+
+    function pickPoseFile(poseId) {
+      ACTIVE_POSE_TARGET = poseId;
+      poseFi.click();
+    }
+
+    function uploadCustomPosePrompt() {
+      const name = window.prompt('Name für die neue Pose (z. B. laptop oder erstaunt):');
+      if (!name) return;
+      const slug = name.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+      if (!slug) return;
+      pickPoseFile(slug);
+    }
+
+    async function uploadPoseFile(poseId, file) {
+      const info = document.getElementById('poseInfoBox');
+      info.textContent = `„${poseId}“ wird freigestellt…`;
+      info.classList.remove('hidden');
+      const url = `/api/add-pose?pose=${encodeURIComponent(poseId)}&filename=${encodeURIComponent(file.name)}`;
+      const res = await fetch(url, { method: 'POST', body: file });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        info.textContent = data.message || 'Bild konnte nicht übernommen werden.';
+        return;
+      }
+      info.textContent = `Pose „${poseId}“ wurde freigestellt und gespeichert.`;
+      await refreshState();
+    }
+
+    async function deletePose(poseId) {
+      await fetch('/api/delete-pose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pose: poseId }),
+      });
+      await refreshState();
+    }
+
+    async function requestPoseIdea(poseId) {
+      const info = document.getElementById('poseInfoBox');
+      info.textContent = 'Pose wird vorbereitet…';
+      info.classList.remove('hidden');
+      const res = await fetch('/api/generate-pose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pose: poseId }),
+      });
+      const data = await res.json();
+      if (data.method === 'drawthings') {
+        info.textContent = `Neue Pose „${poseId}“ wurde mit Draw Things erzeugt und freigestellt.`;
+        await refreshState();
+        return;
+      }
+      const prompt = data.prompt || '';
+      if (navigator.clipboard && prompt) {
+        try { await navigator.clipboard.writeText(prompt); } catch (_) {}
+      }
+      info.innerHTML = `<strong>Prompt kopiert!</strong> Lade dein <code>standard.png</code> in Gemini oder ChatGPT hoch, füge diesen Text ein und ziehe das Ergebnis oben auf „${poseId}“:<br><span style="color:var(--muted);">${prompt}</span>`;
+    }
+
+    async function saveStyleChanges() {
+      const res = await fetch('/api/set-style', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brandName: document.getElementById('editBrandName').value.trim(),
+          preset: EDIT_PRESET,
+          accent: document.getElementById('editColorPicker').value,
+        }),
+      });
+      if (res.ok) {
+        document.getElementById('styleSavedMsg').classList.remove('hidden');
+        await refreshState();
+      }
     }
 
     function applyTask(task) {
@@ -235,7 +672,6 @@
         pw.classList.add('hidden');
         return;
       }
-
       if (task.running) {
         pw.classList.remove('hidden');
         eb.classList.add('hidden');

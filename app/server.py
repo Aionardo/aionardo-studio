@@ -3,24 +3,110 @@
 Schlichte 1-Seiten-Web-Oberfläche (nur lokal auf 127.0.0.1).
 Aufnahme reinziehen -> 1 Knopf 'Fertiges Video erstellen' -> fertig.
 """
+import base64
 import http.server
 import json
 import mimetypes
 import os
 import re
 import shutil
+import socket
 import socketserver
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import webbrowser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("STUDIO_PORT", "4755"))
 SAFE_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+SAFE_POSE_RE = re.compile(r"^[a-z0-9_]{1,32}$")
+HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+STYLE_PRESETS = {
+    "alabaster": {
+        "label": "Alabaster",
+        "palette": {
+            "bgBase": "#F2F0EC", "bgLight": "#FAF8F4", "bgDark": "#E2DDD4",
+            "paper": "#FFFDF9", "paperEdge": "#D1C9BC",
+            "ink": "#1E1B18", "inkMuted": "#6B635B",
+            "accent": "#DC7859", "marker": "#C6432B", "highlight": "#E8B64C",
+            "ok": "#4E7A58", "alert": "#D97757",
+            "darkBg": "#1F1B18", "terminalBg": "#171412", "terminalHeader": "#2D2723",
+        },
+    },
+    "sand": {
+        "label": "Warm Sand",
+        "palette": {
+            "bgBase": "#E8D5BF", "bgLight": "#F4EADF", "bgDark": "#D6BDA0",
+            "paper": "#FAF3E8", "paperEdge": "#C9B398",
+            "ink": "#231914", "inkMuted": "#6E5A4C",
+            "accent": "#D96839", "marker": "#C6432B", "highlight": "#F0B849",
+            "ok": "#4A7A58", "alert": "#D96839",
+            "darkBg": "#221914", "terminalBg": "#17110E", "terminalHeader": "#2E221C",
+        },
+    },
+    "hell": {
+        "label": "Hell",
+        "palette": {
+            "bgBase": "#F4F5F6", "bgLight": "#FFFFFF", "bgDark": "#E4E6E8",
+            "paper": "#FFFFFF", "paperEdge": "#D0D4D9",
+            "ink": "#16181A", "inkMuted": "#60666E",
+            "accent": "#2E6F95", "marker": "#C94A38", "highlight": "#E8B948",
+            "ok": "#3E7A58", "alert": "#D96E57",
+            "darkBg": "#1A1D20", "terminalBg": "#131518", "terminalHeader": "#262A2F",
+        },
+    },
+    "dunkel": {
+        "label": "Dunkel",
+        "palette": {
+            "bgBase": "#2A2D32", "bgLight": "#34383E", "bgDark": "#212327",
+            "paper": "#32363C", "paperEdge": "#4A4F57",
+            "ink": "#F4F2ED", "inkMuted": "#B8B5AE",
+            "accent": "#E07A56", "marker": "#E85D44", "highlight": "#E8B64C",
+            "ok": "#5F966D", "alert": "#E07A56",
+            "darkBg": "#17181B", "terminalBg": "#121316", "terminalHeader": "#26292E",
+        },
+    },
+}
+
+POSE_SLOTS = [
+    (
+        "standard",
+        "Standard (Stehend)",
+        "Haupt-Figur für den normalen Einstieg",
+        "Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. Pose: standing calmly facing slightly forward, relaxed posture. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration.",
+    ),
+    (
+        "zeigen",
+        "Erklärend / Zeigend",
+        "Zeigt ruhig auf Diagramme & Karten",
+        "Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. Pose: standing cleanly and pointing toward the left side with one hand as if explaining a chart. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration.",
+    ),
+    (
+        "nachdenklich",
+        "Nachdenklich",
+        "Hand am Kinn, prüfender Blick",
+        "Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. Pose: thinking pose with one hand raised to the chin, calm skeptical expression. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration.",
+    ),
+    (
+        "schulterzucken",
+        "Skeptisch",
+        "Offene Hände, fragende Haltung",
+        "Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. Pose: shrugging with both hands slightly open in a calm questioning gesture. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration.",
+    ),
+    (
+        "daumen_hoch",
+        "Fazit / Zustimmung",
+        "Ruhige Bestätigung am Kapitelende",
+        "Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. Pose: calm confident thumbs-up gesture facing forward. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration.",
+    ),
+]
 
 TASK_LOCK = threading.Lock()
 CURRENT_TASK = {
@@ -35,16 +121,18 @@ CURRENT_TASK = {
 
 
 def find_python():
-    for cand in [
+    cands = [
         os.path.join(ROOT, ".venv/bin/python3"),
-        sys.executable,
-        shutil.which("python3") or "",
         "/opt/homebrew/bin/python3",
         "/usr/local/bin/python3",
-    ]:
-        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
+        shutil.which("python3") or "",
+        sys.executable,
+    ]
+    existing = [c for c in dict.fromkeys(cands) if c and os.path.isfile(c) and os.access(c, os.X_OK)]
+    for cand in existing:
+        if subprocess.run([cand, "-c", "import numpy, PIL, scipy"], capture_output=True).returncode == 0:
             return cand
-    return sys.executable
+    return existing[0] if existing else sys.executable
 
 
 def find_swiftc():
@@ -84,15 +172,179 @@ def load_theme():
     return data
 
 
+def active_poses_dir(theme=None):
+    t = theme or load_theme()
+    rel = t.get("character", {}).get("posesDir") or "brand/posen"
+    return rel if os.path.isabs(rel) else os.path.join(ROOT, rel)
+
+
+def list_active_poses(theme=None):
+    pdir = active_poses_dir(theme)
+    if not os.path.isdir(pdir):
+        return []
+    names = [
+        f[:-4] for f in sorted(os.listdir(pdir))
+        if f.endswith(".png") and not f.endswith("_raster.png")
+    ]
+    if "standard" in names:
+        names.remove("standard")
+        names.insert(0, "standard")
+    return names
+
+
+def probe_draw_things():
+    try:
+        with socket.create_connection(("127.0.0.1", 7860), timeout=0.15):
+            return True
+    except OSError:
+        return False
+
+
 def get_system_status():
     py = find_python()
     has_pkgs = subprocess.run([py, "-c", "import numpy, PIL, scipy"], capture_output=True).returncode == 0
     has_whisper = subprocess.run([py, "-c", "import mlx_whisper"], capture_output=True).returncode == 0
+    theme = load_theme()
+    poses_rel = theme.get("character", {}).get("posesDir", "")
+    poses = list_active_poses(theme)
+    has_brand = (
+        os.path.isfile(os.path.join(ROOT, "brand/theme.json"))
+        and not poses_rel.startswith("themes/demo")
+        and len(poses) > 0
+    )
     return {
         "ready": bool(find_swiftc() and find_ffmpeg() and has_pkgs),
         "whisper": has_whisper,
-        "theme": load_theme(),
+        "hasBrand": has_brand,
+        "drawThings": probe_draw_things(),
+        "theme": theme,
+        "poses": poses if has_brand else [],
+        "poseSlots": [
+            {"id": pid, "title": title, "hint": hint, "prompt": prompt}
+            for pid, title, hint, prompt in POSE_SLOTS
+        ],
+        "presets": [
+            {
+                "id": k,
+                "label": v["label"],
+                "bgBase": v["palette"]["bgBase"],
+                "paper": v["palette"]["paper"],
+                "ink": v["palette"]["ink"],
+                "accent": v["palette"]["accent"],
+            }
+            for k, v in STYLE_PRESETS.items()
+        ],
     }
+
+
+def ensure_python_ready():
+    py = find_python()
+    if subprocess.run([py, "-c", "import numpy, PIL, scipy"], capture_output=True).returncode == 0:
+        return py
+    setup_sh = os.path.join(ROOT, "setup.sh")
+    if os.path.isfile(setup_sh):
+        subprocess.run(["bash", setup_sh, "--no-demo"], cwd=ROOT, env=build_env(), capture_output=True)
+    return find_python()
+
+
+def ensure_brand_audio_assets(py):
+    os.makedirs(os.path.join(ROOT, "brand/sfx"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "brand/musik"), exist_ok=True)
+    if not os.path.isfile(os.path.join(ROOT, "brand/sfx/paper.wav")):
+        sfx_script = os.path.join(ROOT, "scripts/build_sfx_library.py")
+        if os.path.isfile(sfx_script):
+            subprocess.run([py, sfx_script], cwd=ROOT, env=build_env(), capture_output=True)
+    if not os.path.isfile(os.path.join(ROOT, "brand/musik/tension.wav")) and not os.path.isfile(os.path.join(ROOT, "brand/musik/bed.wav")):
+        mus_script = os.path.join(ROOT, "scripts/build_editorial_music.py")
+        if os.path.isfile(mus_script):
+            subprocess.run([py, mus_script], cwd=ROOT, env=build_env(), capture_output=True)
+
+
+def run_cutout_bytes(raw_bytes, dst_png, filename_hint="avatar.png"):
+    py = ensure_python_ready()
+    ext = os.path.splitext(filename_hint)[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp"):
+        ext = ".png"
+    os.makedirs(os.path.dirname(dst_png), exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".cut_", suffix=ext, dir=os.path.dirname(dst_png))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw_bytes)
+        res = subprocess.run(
+            [py, os.path.join(ROOT, "scripts/auto_cutout.py"), tmp_path, dst_png],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0 or not os.path.isfile(dst_png):
+            return False, "Bild konnte nicht verarbeitet werden (bitte PNG oder JPEG nutzen).", None
+        m = re.search(r"accent=(#[0-9a-fA-F]{6})", res.stdout or "")
+        return True, "", (m.group(1).upper() if m else None)
+    finally:
+        if os.path.isfile(tmp_path):
+            os.remove(tmp_path)
+
+
+def write_brand_theme(brand_name, preset_id="alabaster", accent_hex=None):
+    os.makedirs(os.path.join(ROOT, "brand/posen"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "brand/regal/requisit"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "brand/logos"), exist_ok=True)
+    theme_path = os.path.join(ROOT, "brand/theme.json")
+
+    data = {}
+    if os.path.isfile(theme_path):
+        try:
+            with open(theme_path, encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            data = {}
+
+    preset = STYLE_PRESETS.get(preset_id, STYLE_PRESETS["alabaster"])
+    palette = dict(preset["palette"])
+    if accent_hex and HEX_COLOR_RE.match(accent_hex):
+        palette["accent"] = accent_hex.upper()
+    palette["characterAccent"] = palette["accent"]
+
+    data["brandName"] = (brand_name or "Mein Kanal").strip()[:48] or "Mein Kanal"
+    data["preset"] = preset_id if preset_id in STYLE_PRESETS else "alabaster"
+    data["palette"] = palette
+    data.setdefault("fonts", {
+        "display": "Georgia-Bold",
+        "italic": "Georgia-Italic",
+        "heading": "HelveticaNeue-Bold",
+        "mono": "Menlo-Bold",
+        "monoRegular": "Menlo-Regular",
+        "impact": "Impact",
+    })
+    ch = data.setdefault("character", {})
+    ch["posesDir"] = "brand/posen"
+    ch.setdefault("talkDefault", True)
+    ch.setdefault("shadowDefault", True)
+    ch.setdefault("bobbing", False)
+    paths = data.setdefault("paths", {})
+    paths["regalDir"] = "brand/regal/requisit"
+    paths.setdefault("propsDir", "editorial/assets/props")
+    paths["logosDir"] = "brand/logos"
+    paths["sfxDir"] = "brand/sfx"
+    paths["musicDir"] = "brand/musik"
+    paths.setdefault("outroFile", "brand/outro/end.mp4")
+
+    with open(theme_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+
+    frame_path = os.path.join(ROOT, "brand/frame.md")
+    if not os.path.isfile(frame_path):
+        frame_txt = (
+            f"# Brand Frame — {data['brandName']}\n\n"
+            f"- **Kanal / Projekt:** {data['brandName']}\n"
+            f"- **Hintergrund:** `{palette['bgBase']}`\n"
+            f"- **Karten:** `{palette['paper']}`\n"
+            f"- **Akzent:** `{palette['accent']}`\n"
+            "- **Charakter-Referenz:** `brand/posen/standard.png`\n"
+        )
+        with open(frame_path, "w", encoding="utf-8") as f:
+            f.write(frame_txt)
+    return data
 
 
 def list_finished_jobs():
@@ -218,8 +470,9 @@ def generate_auto_scenes(jdir, job_name, fmt):
     ch_defs = []
     cases = []
     is_short = fmt == "9:16"
-    poses = ["standard", "standard_ohne_objekte"]
+    poses = list_active_poses() or ["standard"]
     heights = [540, 490] if not is_short else [580, 520]
+    cxs = [360, 385] if is_short else [1035, 995]
 
     for i, (st, en, raw_txt) in enumerate(srt_chapters):
         pad = f"{i:02d}"
@@ -235,7 +488,7 @@ def generate_auto_scenes(jdir, job_name, fmt):
         )
         pose = poses[i % len(poses)]
         ch_h = heights[i % len(heights)]
-        cx = 360 if is_short else 1030
+        cx = cxs[i % len(cxs)]
 
         if is_short:
             scene_code = f"""import Foundation
@@ -314,6 +567,20 @@ def run_cmd(cmd, env):
     return rc, "".join(out_lines)
 
 
+def build_env():
+    env = os.environ.copy()
+    cur = [p for p in env.get("PATH", "").split(":") if p]
+    for p in ["/usr/local/bin", "/opt/homebrew/bin"]:
+        if os.path.isdir(p) and p not in cur:
+            cur.insert(0, p)
+    for p in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]:
+        if p not in cur:
+            cur.append(p)
+    env["PATH"] = ":".join(cur)
+    env["EDITORIAL_PY"] = find_python()
+    return env
+
+
 def start_one_click(job_name, fmt, raw_audio_path):
     with TASK_LOCK:
         if CURRENT_TASK["running"]:
@@ -329,9 +596,8 @@ def start_one_click(job_name, fmt, raw_audio_path):
         })
 
     def worker():
-        env = os.environ.copy()
-        py = find_python()
-        env["EDITORIAL_PY"] = py
+        env = build_env()
+        py = env["EDITORIAL_PY"]
         try:
             jdir = os.path.join(ROOT, "jobs", job_name)
             mode = "new-short" if fmt == "9:16" else "new"
@@ -405,7 +671,7 @@ def start_setup_task():
         })
 
     def worker():
-        rc, _ = run_cmd(["bash", os.path.join(ROOT, "setup.sh"), "--no-demo"], os.environ.copy())
+        rc, _ = run_cmd(["bash", os.path.join(ROOT, "setup.sh"), "--no-demo"], build_env())
         with TASK_LOCK:
             CURRENT_TASK.update({
                 "running": False,
@@ -495,7 +761,36 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(jdir, "outputs/final.mp4"))
             if kind == "audio":
                 return self.send_file(os.path.join(jdir, "audio.m4a"))
+        if p == "/media/pose":
+            raw_f = os.path.basename(qs.get("file", [""])[0])
+            stem = raw_f[:-4] if raw_f.endswith(".png") else raw_f
+            if not SAFE_POSE_RE.match(stem):
+                return self.send_error(400)
+            return self.send_file(os.path.join(active_poses_dir(), f"{stem}.png"))
         self.send_error(404)
+
+    def read_raw_body(self, max_bytes):
+        ln = int(self.headers.get("Content-Length", "0"))
+        if ln <= 0 or ln > max_bytes:
+            return None
+        chunks = []
+        rem = ln
+        while rem > 0:
+            chunk = self.rfile.read(min(65536, rem))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            rem -= len(chunk)
+        return b"".join(chunks)
+
+    def read_json_body(self):
+        raw = self.read_raw_body(2 * 1024 * 1024)
+        if not raw:
+            return {}
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except Exception:
+            return {}
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -505,6 +800,115 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         if p == "/api/setup":
             ok, msg = start_setup_task()
             return self.send_json({"ok": ok, "message": msg}, 200 if ok else 409)
+
+        if p == "/api/setup-brand":
+            img_bytes = self.read_raw_body(30 * 1024 * 1024)
+            if not img_bytes:
+                return self.send_json({"ok": False, "message": "Bitte zuerst dein avatar.png auswählen."}, 400)
+            name = qs.get("name", ["Mein Kanal"])[0].strip() or "Mein Kanal"
+            preset_id = qs.get("preset", ["alabaster"])[0].strip()
+            accent = qs.get("accent", ["auto"])[0].strip()
+            fname = os.path.basename(qs.get("filename", ["avatar.png"])[0])
+
+            dst = os.path.join(ROOT, "brand/posen/standard.png")
+            ok, err, detected = run_cutout_bytes(img_bytes, dst, fname)
+            if not ok:
+                return self.send_json({"ok": False, "message": err}, 400)
+
+            chosen_accent = detected if accent == "auto" else accent
+            write_brand_theme(name, preset_id, chosen_accent)
+            ensure_brand_audio_assets(find_python())
+            return self.send_json({"ok": True, "detectedAccent": detected, "status": get_system_status()})
+
+        if p == "/api/set-style":
+            data = self.read_json_body()
+            brand_name = (data.get("brandName") or load_theme().get("brandName") or "Mein Kanal").strip()
+            preset_id = data.get("preset") or load_theme().get("preset") or "alabaster"
+            accent = data.get("accent")
+            write_brand_theme(brand_name, preset_id, accent)
+            return self.send_json({"ok": True, "status": get_system_status()})
+
+        if p == "/api/add-pose":
+            raw_pose = re.sub(r"[^a-z0-9_]+", "_", qs.get("pose", ["standard"])[0].strip().lower()).strip("_")
+            if not SAFE_POSE_RE.match(raw_pose):
+                return self.send_json({"ok": False, "message": "Ungültiger Pose-Name."}, 400)
+            img_bytes = self.read_raw_body(30 * 1024 * 1024)
+            if not img_bytes:
+                return self.send_json({"ok": False, "message": "Bitte zuerst ein Bild auswählen."}, 400)
+            fname = os.path.basename(qs.get("filename", [f"{raw_pose}.png"])[0])
+            dst = os.path.join(ROOT, "brand/posen", f"{raw_pose}.png")
+            ok, err, detected = run_cutout_bytes(img_bytes, dst, fname)
+            if not ok:
+                return self.send_json({"ok": False, "message": err}, 400)
+            raster_copy = os.path.join(ROOT, "brand/posen", f"{raw_pose}_raster.png")
+            if os.path.isfile(raster_copy):
+                os.remove(raster_copy)
+            return self.send_json({"ok": True, "pose": raw_pose, "detectedAccent": detected, "status": get_system_status()})
+
+        if p == "/api/delete-pose":
+            data = self.read_json_body()
+            pose = (data.get("pose") or "").strip().lower()
+            if pose == "standard" or not SAFE_POSE_RE.match(pose):
+                return self.send_json({"ok": False, "message": "Die Standard-Pose bleibt immer erhalten."}, 400)
+            for suf in (".png", "_raster.png"):
+                target = os.path.join(ROOT, "brand/posen", f"{pose}{suf}")
+                if os.path.isfile(target):
+                    os.remove(target)
+            return self.send_json({"ok": True, "status": get_system_status()})
+
+        if p == "/api/generate-pose":
+            data = self.read_json_body()
+            pose = (data.get("pose") or "zeigen").strip().lower()
+            slot = next((s for s in POSE_SLOTS if s[0] == pose), POSE_SLOTS[1])
+            prompt = slot[3]
+            std_png = os.path.join(ROOT, "brand/posen/standard.png")
+            if not os.path.isfile(std_png):
+                return self.send_json({"ok": False, "message": "Bitte zuerst die Standard-Figur hochladen."}, 400)
+            if probe_draw_things():
+                try:
+                    # Composite standard.png onto neutral paper canvas so Draw Things img2img preserves silhouettes cleanly
+                    py = ensure_python_ready()
+                    comp_code = (
+                        "import base64, io, sys; from PIL import Image; "
+                        "fg = Image.open(sys.argv[1]).convert('RGBA'); "
+                        "bg = Image.new('RGB', (768, 768), (244, 242, 238)); "
+                        "fg.thumbnail((640, 680), Image.Resampling.LANCZOS); "
+                        "bg.paste(fg, ((768-fg.width)//2, (768-fg.height)//2), fg); "
+                        "buf = io.BytesIO(); bg.save(buf, format='PNG'); "
+                        "print(base64.b64encode(buf.getvalue()).decode())"
+                    )
+                    b64_in = subprocess.check_output([py, "-c", comp_code, std_png], text=True).strip()
+                    payload = json.dumps({
+                        "init_images": [b64_in],
+                        "prompt": prompt,
+                        "negative_prompt": "text, watermark, dark shadow, multiple figures, blurry",
+                        "steps": 22,
+                        "denoising_strength": 0.55,
+                        "width": 768,
+                        "height": 768,
+                    }).encode("utf-8")
+                    req = urllib.request.Request(
+                        "http://127.0.0.1:7860/sdapi/v1/img2img",
+                        data=payload,
+                        headers={"Content-Type": "application/json"},
+                    )
+                    with urllib.request.urlopen(req, timeout=90) as resp:
+                        out = json.loads(resp.read().decode("utf-8"))
+                    imgs = out.get("images") or []
+                    if imgs:
+                        raw_gen = base64.b64decode(imgs[0].split(",", 1)[-1])
+                        dst = os.path.join(ROOT, "brand/posen", f"{pose}.png")
+                        ok, err, _ = run_cutout_bytes(raw_gen, dst, f"{pose}.png")
+                        if ok:
+                            return self.send_json({"ok": True, "method": "drawthings", "pose": pose, "status": get_system_status()})
+                except Exception:
+                    pass
+            return self.send_json({
+                "ok": True,
+                "method": "prompt",
+                "pose": pose,
+                "prompt": prompt,
+            })
 
         if p == "/api/one-click":
             raw_job = qs.get("job", ["mein-video"])[0].strip()
