@@ -1,0 +1,43 @@
+{
+  "brandName": "Demo Editorial Studio",
+  "palette": {
+    "bgBase": "#EAE6DF",
+    "bgLight": "#F5F2EC",
+    "bgDark": "#D5CFC4",
+    "paper": "#FFFFFF",
+    "paperEdge": "#C8C1B4",
+    "ink": "#1C1B19",
+    "inkMuted": "#6B655D",
+    "accent": "#2E6F95",
+    "marker": "#C94A38",
+    "highlight": "#E8B948",
+    "ok": "#4E7A58",
+    "alert": "#D97A66",
+    "darkBg": "#1F1D1A",
+    "terminalBg": "#171614",
+    "terminalHeader": "#2A2824",
+    "characterAccent": "#2E6F95"
+  },
+  "fonts": {
+    "display": "Georgia-Bold",
+    "italic": "Georgia-Italic",
+    "heading": "HelveticaNeue-Bold",
+    "mono": "Menlo-Bold",
+    "monoRegular": "Menlo-Regular",
+    "impact": "Impact"
+  },
+  "character": {
+    "posesDir": "themes/demo/posen",
+    "talkDefault": true,
+    "shadowDefault": true,
+    "bobbing": false
+  },
+  "paths": {
+    "regalDir": "themes/demo/props",
+    "propsDir": "editorial/assets/props",
+    "logosDir": "themes/demo/logos",
+    "sfxDir": "brand/sfx",
+    "musicDir": "brand/musik",
+    "outroFile": "brand/outro/end.mp4"
+  }
+}

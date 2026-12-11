@@ -1,0 +1,53 @@
+# =========================================================================
+# AIonardo — Öffentliche Technik vs. Privater Stil
+# =========================================================================
+# Alles unter brand/ bleibt lokal & privat, mit Ausnahme der leeren Templates!
+brand/*
+!brand/README.md
+!brand/frame.template.md
+!brand/theme.template.json
+
+# Persönliche Regeln, Redaktion, Jobs & Secrets bleiben lokal
+regeln/
+redaktion/
+jobs/
+editorial/jobs/
+assets/private/
+
+# Render-Caches, Outputs & Binaries
+cache/
+outputs/
+examples/*/cache/
+examples/*/outputs/
+examples/*/sounds.json
+EditorialBin
+*.swiftmodule
+*.swiftdoc
+*.swiftsourceinfo
+
+# Medien-Rohdaten & generierte Videos/Audio
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.m4a
+*.wav
+*.mp3
+*.pcm
+*.bin
+
+# Secrets, Tokens & lokale Umgebungen
+.env
+*.env
+*.pem
+*.key
+.youtube_token.json
+.venv*/
+__pycache__/
+*.py[cod]
+node_modules/
+vendor/
+
+# macOS
+.DS_Store
+._*
