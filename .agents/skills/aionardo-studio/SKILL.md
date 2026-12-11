@@ -8,9 +8,9 @@ description: Einfacher Workflow für die lokale Swift/CoreGraphics/FFmpeg-Videop
 Du steuerst die lokale Videoproduktion in diesem Repository über den Schnellstarter `./studio` (und `editorial/render.sh`).
 
 ## Erste Schritte (wenn noch nichts eingerichtet ist)
-1. `./studio doctor` ausführen, um Swift, FFmpeg, Python und Assets zu prüfen.
+1. `./studio doctor` ausführen, um Swift, FFmpeg, Python und Assets zu prüfen (oder die lokale Oberfläche mit `./studio app` starten).
 2. Falls etwas fehlt oder das Studio neu geklont wurde: `./studio setup` ausführen (legt `.venv`, `brand/theme.json` aus Vorlagen und lokale SFX/Musik an, ohne bestehende Marken-Dateien zu überschreiben).
-3. Dem Nutzer alles in einfacher Sprache erklären (keine unnötigen Technik-Details).
+3. Dem Nutzer alles in einfacher, laienfreundlicher Sprache erklären (auch auf `Studio starten.command` für die Browser-Oberfläche hinweisen).
 
 ## Standard-Ablauf für ein neues Video
 1. **Projekt anlegen:** `./studio neu <job>` (oder `./studio neu <job> --short` für 9:16).

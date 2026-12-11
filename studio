@@ -25,6 +25,7 @@ usage() {
   cat <<'EOF'
 AIonardo Studio — Befehle
 
+  ./studio app                    Übersichtliche Browser-Oberfläche öffnen
   ./studio setup                  Alles einmal einrichten & testen
   ./studio doctor                 System-, Python- & Brand-Check
   ./studio demo [--open]          Demo-Video rendern (optional öffnen)
@@ -39,24 +40,25 @@ EOF
 
 run_menu() {
   echo "=== AIonardo Studio ==="
-  echo "  1) Einrichten & testen (setup)"
-  echo "  2) System prüfen (doctor)"
-  echo "  3) Demo rendern & ansehen"
-  echo "  4) Neues Video-Projekt anlegen"
-  echo "  5) Vorhandenes Video bauen"
-  echo "  6) Hilfe anzeigen"
+  echo "  1) Browser-Oberfläche öffnen (empfohlen)"
+  echo "  2) Einrichten & testen (setup)"
+  echo "  3) System prüfen (doctor)"
+  echo "  4) Demo rendern & ansehen"
+  echo "  5) Neues Video-Projekt anlegen"
+  echo "  6) Vorhandenes Video bauen"
   printf "\nAuswahl [1-6]: "
   read -r choice
   case "$choice" in
-    1) exec bash "$ROOT/setup.sh" ;;
-    2) exec "$0" doctor ;;
-    3) exec "$0" demo --open ;;
-    4)
+    1) exec "$0" app ;;
+    2) exec bash "$ROOT/setup.sh" ;;
+    3) exec "$0" doctor ;;
+    4) exec "$0" demo --open ;;
+    5)
       printf "Name des Videos (z. B. erstes-video): "
       read -r jname
       exec "$0" neu "$jname"
       ;;
-    5)
+    6)
       printf "Job-Name (z. B. erstes-video): "
       read -r jname
       exec "$0" bauen "$jname"
@@ -73,6 +75,10 @@ fi
 shift || true
 
 case "$CMD" in
+  app|ui)
+    PY_RUN="${PY:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
+    exec "$PY_RUN" "$ROOT/app/server.py" "$@"
+    ;;
   setup)
     exec bash "$ROOT/setup.sh" "$@"
     ;;
