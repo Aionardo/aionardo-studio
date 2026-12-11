@@ -114,9 +114,11 @@ CURRENT_TASK = {
     "step": "",
     "progress": 0,
     "job": "",
-    "status": "idle",  # idle | running | ok | error
+    "status": "idle",  # idle | running | analyzed | ok | error
     "error": "",
     "log": "",
+    "storyboard": [],
+    "format": "16:9",
 }
 
 
@@ -172,6 +174,72 @@ def load_theme():
     return data
 
 
+CANDIDATES_DIR = os.path.join(ROOT, "brand/vorlagen/.candidates")
+
+
+def extract_urls_recursive(obj):
+    urls = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, str) and v.startswith(("http://", "https://")):
+                urls.append(v)
+            else:
+                urls.extend(extract_urls_recursive(v))
+    elif isinstance(obj, list):
+        for item in obj:
+            urls.extend(extract_urls_recursive(item))
+    elif isinstance(obj, str):
+        urls.extend(re.findall(r"https?://[^\s\"'<>]+", obj))
+    return [u for u in dict.fromkeys(urls) if any(x in u.lower() for x in (".png", ".jpg", ".jpeg", ".webp", "higgsfield", "cloudfront", "s3", "storage"))]
+
+
+def generate_higgsfield_candidates(pose, prompt, ref_png, count=2):
+    hf_bin = find_higgsfield()
+    if not hf_bin:
+        return "no_cli", [], ""
+    env = build_env()
+    st = subprocess.run([hf_bin, "account", "status"], env=env, capture_output=True, text=True, timeout=15)
+    combined_st = (st.stdout or "") + "\n" + (st.stderr or "")
+    if st.returncode != 0 and any(w in combined_st.lower() for w in ("not authenticated", "session expired", "login", "unauthorized")):
+        return "needs_auth", [], "Higgsfield CLI ist nicht angemeldet ('higgsfield auth login')."
+
+    os.makedirs(CANDIDATES_DIR, exist_ok=True)
+    candidates = []
+    last_err = ""
+    for i in range(count):
+        cmd = [
+            hf_bin, "generate", "create", "nano_banana_flash",
+            "--prompt", prompt,
+            "--image", ref_png,
+            "--wait", "--json",
+        ]
+        res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=240)
+        raw_out = (res.stdout or "") + "\n" + (res.stderr or "")
+        if any(w in raw_out.lower() for w in ("not authenticated", "session expired")):
+            return "needs_auth", [], "Higgsfield CLI ist abgelaufen ('higgsfield auth login')."
+        if res.returncode != 0:
+            last_err = (res.stderr or res.stdout or "").strip()[:240]
+            continue
+        parsed = None
+        try:
+            parsed = json.loads(res.stdout)
+        except Exception:
+            parsed = res.stdout
+        urls = extract_urls_recursive(parsed) or extract_urls_recursive(raw_out)
+        if not urls:
+            continue
+        try:
+            img_bytes = urllib.request.urlopen(urls[0], timeout=45).read()
+            cid = f"cand_{pose}_{int(time.time())}_{i}.png"
+            dst = os.path.join(CANDIDATES_DIR, cid)
+            ok, err, _ = run_cutout_bytes(img_bytes, dst, cid)
+            if ok:
+                candidates.append({"id": cid, "pose": pose})
+        except Exception as e:
+            last_err = str(e)
+    return ("candidates" if candidates else "cli_error"), candidates, last_err
+
+
 def active_poses_dir(theme=None):
     t = theme or load_theme()
     rel = t.get("character", {}).get("posesDir") or "brand/posen"
@@ -190,6 +258,52 @@ def list_active_poses(theme=None):
         names.remove("standard")
         names.insert(0, "standard")
     return names
+
+
+POSE_LABELS = {pid: title for pid, title, _, _ in POSE_SLOTS}
+POSE_LABELS["standard"] = "Ruhiger Einstieg / Erzählen"
+
+
+def pose_label(pose_id):
+    return POSE_LABELS.get(pose_id, pose_id.replace("_", " ").title())
+
+
+def default_pose_prompt(pose_id):
+    slot = next((s for s in POSE_SLOTS if s[0] == pose_id), None)
+    if slot:
+        return slot[3]
+    action = pose_id.replace("_", " ")
+    return (
+        f"Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. "
+        f"New pose: {action}. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration."
+    )
+
+
+def suggest_pose_for_text(text, idx=0, total=1):
+    t = (text or "").lower()
+    if "?" in t or any(w in t for w in ("warum", "wieso", "weshalb", "eigentlich", "überleg", "ueberleg", "frag", "denk", "komisch", "rätsel", "raetsel", "woher")):
+        return "nachdenklich", "Frage / Nachdenken"
+    if any(w in t for w in ("aber ", "problem", "risiko", "achtung", "leider", "schwierig", "vorsicht", "haken", "teuer", "gefahr", "fehler", "schlecht", "trotzdem")):
+        return "schulterzucken", "Kritik / Haken"
+    if any(w in t for w in ("fazit", "lösung", "loesung", "perfekt", "klappt", "genau so", "zusammengefasst", "deshalb", "fertig", "vorteil", "erfolg")):
+        return "daumen_hoch", "Fazit / Schluss"
+    if re.search(r"\d", t) or any(w in t for w in ("%", "€", "$", "schau", "hier", "beispiel", "fakt", "studie", "schritt", "tabelle", "zahl", "daten", "vergleich")):
+        return "zeigen", "Erklärung / Zahlen"
+    if idx == total - 1 and total > 1:
+        return "daumen_hoch", "Fazit / Schluss"
+    return "standard", "Ruhiger Einstieg / Erzählen"
+
+
+def find_higgsfield():
+    for cand in [
+        shutil.which("higgsfield") or "",
+        os.path.expanduser("~/.local/bin/higgsfield"),
+        "/opt/homebrew/bin/higgsfield",
+        "/usr/local/bin/higgsfield",
+    ]:
+        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    return None
 
 
 def probe_draw_things():
@@ -217,6 +331,8 @@ def get_system_status():
         "whisper": has_whisper,
         "hasBrand": has_brand,
         "drawThings": probe_draw_things(),
+        "higgsfieldCli": bool(find_higgsfield()),
+        "poseLabels": POSE_LABELS,
         "theme": theme,
         "poses": poses if has_brand else [],
         "poseSlots": [
@@ -445,14 +561,13 @@ def wrap_two_lines(text, max_chars=26):
     return (line1, line2)
 
 
-def generate_auto_scenes(jdir, job_name, fmt):
+def build_chapters_for_job(jdir, job_name):
     audio_m4a = os.path.join(jdir, "audio.m4a")
     dur = probe_duration(audio_m4a)
     srt_chapters = parse_srt_segments(os.path.join(jdir, "transcript.srt"), dur)
 
     pretty_name = job_name.replace("-", " ").replace("_", " ").strip().title()
     if not srt_chapters:
-        # Split smoothly into ~10s visual chapters
         step = 10.0 if dur > 14.0 else dur
         srt_chapters = []
         t = 0.0
@@ -461,32 +576,59 @@ def generate_auto_scenes(jdir, job_name, fmt):
             srt_chapters.append((round(t, 2), round(end_t, 2), pretty_name))
             t = end_t
 
+    avail = set(list_active_poses())
+    chapters = []
+    total = len(srt_chapters)
+    for i, (st, en, raw_txt) in enumerate(srt_chapters):
+        pose_id, reason = suggest_pose_for_text(raw_txt, i, total)
+        chapters.append({
+            "idx": i,
+            "start": round(st, 2),
+            "end": round(en, 2),
+            "text": raw_txt.strip() or pretty_name,
+            "pose": pose_id,
+            "poseLabel": pose_label(pose_id),
+            "reason": reason,
+            "hasPose": pose_id in avail,
+        })
+    return chapters
+
+
+def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
+    pretty_name = job_name.replace("-", " ").replace("_", " ").strip().title()
     scenes_dir = os.path.join(jdir, "scenes")
     os.makedirs(scenes_dir, exist_ok=True)
     for old in os.listdir(scenes_dir):
         if old.endswith(".swift"):
             os.remove(os.path.join(scenes_dir, old))
 
+    avail_poses = list_active_poses()
+    fallback_pose = "standard" if "standard" in avail_poses else (avail_poses[0] if avail_poses else "standard")
     ch_defs = []
     cases = []
     is_short = fmt == "9:16"
-    poses = list_active_poses() or ["standard"]
     heights = [540, 490] if not is_short else [580, 520]
     cxs = [360, 385] if is_short else [1035, 995]
+    total = len(chapters)
 
-    for i, (st, en, raw_txt) in enumerate(srt_chapters):
+    for i, ch in enumerate(chapters):
+        st = float(ch.get("start", 0.0))
+        en = float(ch.get("end", st + 5.0))
+        raw_txt = str(ch.get("text") or pretty_name)
+        req_pose = str(ch.get("pose") or fallback_pose).strip().lower()
+        pose = req_pose if req_pose in avail_poses else fallback_pose
+
         pad = f"{i:02d}"
         line1, line2 = wrap_two_lines(raw_txt, max_chars=24 if not is_short else 18)
         if not line1:
             line1 = pretty_name
-        label = f"KAPITEL {i + 1}/{len(srt_chapters)}" if len(srt_chapters) > 1 else pretty_name
+        label = f"KAPITEL {i + 1}/{total}" if total > 1 else pretty_name
         ch_defs.append(
             f'        Chapter(start: {st:.2f}, end: {en:.2f}, title: "{swift_str(label)}", transitionOut: "whip_left")'
         )
         cases.append(
             f"    case {i}: renderScene{pad}(ctx, t: localT, dur: chDur, globalT: globalT, amp: amp)"
         )
-        pose = poses[i % len(poses)]
         ch_h = heights[i % len(heights)]
         cx = cxs[i % len(cxs)]
 
@@ -548,6 +690,11 @@ func renderJobChapter(_ ctx: CGContext, idx: Int, localT: Double, chDur: Double,
     open(os.path.join(jdir, "timeline.swift"), "w", encoding="utf-8").write(tl_code)
 
 
+def generate_auto_scenes(jdir, job_name, fmt):
+    chapters = build_chapters_for_job(jdir, job_name)
+    write_scenes_from_chapters(jdir, job_name, fmt, chapters)
+
+
 def set_task(step, progress, log_line=None):
     with TASK_LOCK:
         CURRENT_TASK["step"] = step
@@ -581,6 +728,126 @@ def build_env():
     return env
 
 
+def prepare_job_dir(job_name, fmt, env):
+    jdir = os.path.join(ROOT, "jobs", job_name)
+    mode = "new-short" if fmt == "9:16" else "new"
+    if not os.path.isdir(jdir):
+        rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), mode, job_name], env)
+        if rc != 0:
+            raise RuntimeError("Projekt konnte nicht angelegt werden.")
+    elif fmt == "9:16":
+        open(os.path.join(jdir, "format.env"), "w").write("export EDITORIAL_W=720\nexport EDITORIAL_H=1280\n")
+    elif os.path.isfile(os.path.join(jdir, "format.env")):
+        os.remove(os.path.join(jdir, "format.env"))
+    return jdir
+
+
+def clean_and_transcribe(job_name, raw_audio_path, py, env):
+    has_whisper = subprocess.run([py, "-c", "import mlx_whisper"], capture_output=True).returncode == 0
+    if has_whisper:
+        rc, _ = run_cmd([py, os.path.join(ROOT, "scripts/audio_schnitt.py"), raw_audio_path, "--job", job_name], env)
+        if rc == 0:
+            return
+    rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "prep", raw_audio_path, "--master"], env)
+    if rc != 0:
+        raise RuntimeError("Audio konnte nicht verarbeitet werden.")
+
+
+def start_analyze_audio(job_name, fmt, raw_audio_path):
+    with TASK_LOCK:
+        if CURRENT_TASK["running"]:
+            return False, "Es läuft gerade noch ein Vorgang. Bitte kurz warten."
+        CURRENT_TASK.update({
+            "running": True,
+            "step": "Stimme wird gesäubert & in Szenen aufgeteilt…",
+            "progress": 25,
+            "job": job_name,
+            "format": fmt,
+            "status": "running",
+            "error": "",
+            "log": "",
+            "storyboard": [],
+        })
+
+    def worker():
+        env = build_env()
+        py = env["EDITORIAL_PY"]
+        try:
+            jdir = prepare_job_dir(job_name, fmt, env)
+            set_task("Stimme wird gesäubert & transkribiert…", 50)
+            clean_and_transcribe(job_name, raw_audio_path, py, env)
+            set_task("Szenen & passende Avatar-Haltungen werden bestimmt…", 85)
+            chapters = build_chapters_for_job(jdir, job_name)
+            with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
+                json.dump(chapters, f, indent=2, ensure_ascii=False)
+            with TASK_LOCK:
+                CURRENT_TASK.update({
+                    "running": False,
+                    "step": "Vorschau bereit!",
+                    "progress": 100,
+                    "status": "analyzed",
+                    "storyboard": chapters,
+                })
+        except Exception as e:
+            with TASK_LOCK:
+                CURRENT_TASK.update({
+                    "running": False,
+                    "step": "Analyse fehlgeschlagen",
+                    "progress": 0,
+                    "status": "error",
+                    "error": str(e),
+                })
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True, "Analyse gestartet"
+
+
+def start_build_from_storyboard(job_name, fmt, chapters):
+    with TASK_LOCK:
+        if CURRENT_TASK["running"]:
+            return False, "Es wird gerade noch ein Video erstellt. Bitte kurz warten."
+        CURRENT_TASK.update({
+            "running": True,
+            "step": "Szenen mit deinen Avatar-Posen werden vorbereitet…",
+            "progress": 35,
+            "job": job_name,
+            "format": fmt,
+            "status": "running",
+            "error": "",
+            "log": "",
+            "storyboard": chapters,
+        })
+
+    def worker():
+        env = build_env()
+        try:
+            jdir = prepare_job_dir(job_name, fmt, env)
+            write_scenes_from_chapters(jdir, job_name, fmt, chapters)
+            set_task("Video, Stimme & Musik werden zusammengebaut…", 75)
+            rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "assemble", "--force", "--skip-qa"], env)
+            if rc != 0:
+                raise RuntimeError("Video konnte nicht zusammengebaut werden.")
+            with TASK_LOCK:
+                CURRENT_TASK.update({
+                    "running": False,
+                    "step": "Fertig!",
+                    "progress": 100,
+                    "status": "ok",
+                })
+        except Exception as e:
+            with TASK_LOCK:
+                CURRENT_TASK.update({
+                    "running": False,
+                    "step": "Fehlgeschlagen",
+                    "progress": 0,
+                    "status": "error",
+                    "error": str(e),
+                })
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True, "Bau gestartet"
+
+
 def start_one_click(job_name, fmt, raw_audio_path):
     with TASK_LOCK:
         if CURRENT_TASK["running"]:
@@ -590,6 +857,7 @@ def start_one_click(job_name, fmt, raw_audio_path):
             "step": "Projekt wird vorbereitet…",
             "progress": 10,
             "job": job_name,
+            "format": fmt,
             "status": "running",
             "error": "",
             "log": "",
@@ -599,37 +867,11 @@ def start_one_click(job_name, fmt, raw_audio_path):
         env = build_env()
         py = env["EDITORIAL_PY"]
         try:
-            jdir = os.path.join(ROOT, "jobs", job_name)
-            mode = "new-short" if fmt == "9:16" else "new"
-            if not os.path.isdir(jdir):
-                rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), mode, job_name], env)
-                if rc != 0:
-                    raise RuntimeError("Projekt konnte nicht angelegt werden.")
-            elif fmt == "9:16":
-                open(os.path.join(jdir, "format.env"), "w").write("export EDITORIAL_W=720\nexport EDITORIAL_H=1280\n")
-            elif os.path.isfile(os.path.join(jdir, "format.env")):
-                os.remove(os.path.join(jdir, "format.env"))
-
-            # Step 1: Audio säubern & vorbereiten
+            jdir = prepare_job_dir(job_name, fmt, env)
             set_task("1/3 · Stimme wird gesäubert & Pausen gekürzt…", 30)
-            has_whisper = subprocess.run([py, "-c", "import mlx_whisper"], capture_output=True).returncode == 0
-            if has_whisper:
-                rc, _ = run_cmd([py, os.path.join(ROOT, "scripts/audio_schnitt.py"), raw_audio_path, "--job", job_name], env)
-                if rc != 0:
-                    # Fallback to mastering + prep if e.g. audio had zero words
-                    rc2, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "prep", raw_audio_path, "--master"], env)
-                    if rc2 != 0:
-                        raise RuntimeError("Audio konnte nicht verarbeitet werden.")
-            else:
-                rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "prep", raw_audio_path, "--master"], env)
-                if rc != 0:
-                    raise RuntimeError("Audio konnte nicht verarbeitet werden.")
-
-            # Step 2: Szenen automatisch an Audio-Länge & Text anpassen
+            clean_and_transcribe(job_name, raw_audio_path, py, env)
             set_task("2/3 · Szenen & Figuren werden vorbereitet…", 60)
             generate_auto_scenes(jdir, job_name, fmt)
-
-            # Step 3: Komplettes Video rendern & mischen
             set_task("3/3 · Video, Stimme & Musik werden zusammengebaut…", 80)
             rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "assemble", "--force", "--skip-qa"], env)
             if rc != 0:
@@ -767,7 +1009,41 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             if not SAFE_POSE_RE.match(stem):
                 return self.send_error(400)
             return self.send_file(os.path.join(active_poses_dir(), f"{stem}.png"))
+        if p == "/media/candidate":
+            raw_f = os.path.basename(qs.get("file", [""])[0])
+            if not re.match(r"^[a-zA-Z0-9_.-]+\.png$", raw_f):
+                return self.send_error(400)
+            return self.send_file(os.path.join(CANDIDATES_DIR, raw_f))
         self.send_error(404)
+
+    def receive_audio_upload(self, qs):
+        raw_job = qs.get("job", ["mein-video"])[0].strip()
+        job = re.sub(r"[^a-zA-Z0-9_-]+", "-", raw_job).strip("-")[:48] or "mein-video"
+        if job == "demo":
+            job = "mein-video"
+        fmt = qs.get("format", ["16:9"])[0]
+        if fmt not in ("16:9", "9:16"):
+            fmt = "16:9"
+        fname = os.path.basename(qs.get("filename", ["aufnahme.wav"])[0])
+        fname = re.sub(r"[^a-zA-Z0-9._-]", "_", fname) or "aufnahme.wav"
+
+        ln = int(self.headers.get("Content-Length", "0"))
+        if ln <= 0 or ln > 600 * 1024 * 1024:
+            return None, None, None, "Bitte zuerst eine gültige Audio-Datei auswählen."
+
+        jdir = os.path.join(ROOT, "jobs", job)
+        raw_dir = os.path.join(jdir, "raw")
+        os.makedirs(raw_dir, exist_ok=True)
+        dst = os.path.join(raw_dir, fname)
+        with open(dst, "wb") as f:
+            rem = ln
+            while rem > 0:
+                chunk = self.rfile.read(min(65536, rem))
+                if not chunk:
+                    break
+                f.write(chunk)
+                rem -= len(chunk)
+        return job, fmt, dst, ""
 
     def read_raw_body(self, max_bytes):
         ln = int(self.headers.get("Content-Length", "0"))
@@ -858,13 +1134,27 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
 
         if p == "/api/generate-pose":
             data = self.read_json_body()
-            pose = (data.get("pose") or "zeigen").strip().lower()
-            slot = next((s for s in POSE_SLOTS if s[0] == pose), POSE_SLOTS[1])
-            prompt = slot[3]
+            pose = re.sub(r"[^a-z0-9_]+", "_", (data.get("pose") or "zeigen").strip().lower()).strip("_") or "zeigen"
+            prompt = (data.get("prompt") or "").strip() or default_pose_prompt(pose)
             std_png = os.path.join(ROOT, "brand/posen/standard.png")
             if not os.path.isfile(std_png):
-                return self.send_json({"ok": False, "message": "Bitte zuerst die Standard-Figur hochladen."}, 400)
-            if probe_draw_things():
+                avail = list_active_poses()
+                if avail:
+                    std_png = os.path.join(active_poses_dir(), f"{avail[0]}.png")
+                else:
+                    return self.send_json({"ok": False, "message": "Bitte zuerst die Standard-Figur hochladen."}, 400)
+
+            hf_status, candidates, hf_msg = generate_higgsfield_candidates(pose, prompt, std_png, count=2)
+            if hf_status == "candidates":
+                return self.send_json({
+                    "ok": True,
+                    "method": "higgsfield_candidates",
+                    "pose": pose,
+                    "prompt": prompt,
+                    "candidates": candidates,
+                })
+
+            if not data.get("preferHiggsfieldWeb") and probe_draw_things():
                 try:
                     # Composite standard.png onto neutral paper canvas so Draw Things img2img preserves silhouettes cleanly
                     py = ensure_python_ready()
@@ -903,39 +1193,56 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                             return self.send_json({"ok": True, "method": "drawthings", "pose": pose, "status": get_system_status()})
                 except Exception:
                     pass
+
             return self.send_json({
                 "ok": True,
-                "method": "prompt",
+                "method": "higgsfield_web",
                 "pose": pose,
+                "poseLabel": pose_label(pose),
                 "prompt": prompt,
+                "cliStatus": hf_status,
+                "message": hf_msg,
             })
 
+        if p == "/api/accept-candidate":
+            data = self.read_json_body()
+            cid = os.path.basename(data.get("candidate") or "")
+            pose = re.sub(r"[^a-z0-9_]+", "_", (data.get("pose") or "").strip().lower()).strip("_")
+            src = os.path.join(CANDIDATES_DIR, cid)
+            if not SAFE_POSE_RE.match(pose) or not os.path.isfile(src):
+                return self.send_json({"ok": False, "message": "Kandidat nicht gefunden."}, 400)
+            dst = os.path.join(ROOT, "brand/posen", f"{pose}.png")
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+            raster_copy = os.path.join(ROOT, "brand/posen", f"{pose}_raster.png")
+            if os.path.isfile(raster_copy):
+                os.remove(raster_copy)
+            for fn in os.listdir(CANDIDATES_DIR):
+                if fn.startswith(f"cand_{pose}_"):
+                    os.remove(os.path.join(CANDIDATES_DIR, fn))
+            return self.send_json({"ok": True, "pose": pose, "status": get_system_status()})
+
+        if p == "/api/analyze-audio":
+            job, fmt, dst, err = self.receive_audio_upload(qs)
+            if err:
+                return self.send_json({"ok": False, "message": err}, 400)
+            ok, msg = start_analyze_audio(job, fmt, dst)
+            return self.send_json({"ok": ok, "job": job, "message": msg}, 200 if ok else 409)
+
+        if p == "/api/build-video":
+            data = self.read_json_body()
+            job = (data.get("job") or "").strip()
+            fmt = data.get("format") or "16:9"
+            chapters = data.get("chapters") or []
+            if not SAFE_NAME_RE.match(job) or not chapters:
+                return self.send_json({"ok": False, "message": "Keine Szenen zum Bauen gefunden."}, 400)
+            ok, msg = start_build_from_storyboard(job, fmt, chapters)
+            return self.send_json({"ok": ok, "job": job, "message": msg}, 200 if ok else 409)
+
         if p == "/api/one-click":
-            raw_job = qs.get("job", ["mein-video"])[0].strip()
-            job = re.sub(r"[^a-zA-Z0-9_-]+", "-", raw_job).strip("-")[:48] or "mein-video"
-            if job == "demo":
-                job = "mein-video"
-            fmt = qs.get("format", ["16:9"])[0]
-            fname = os.path.basename(qs.get("filename", ["aufnahme.wav"])[0])
-            fname = re.sub(r"[^a-zA-Z0-9._-]", "_", fname) or "aufnahme.wav"
-
-            ln = int(self.headers.get("Content-Length", "0"))
-            if ln <= 0 or ln > 600 * 1024 * 1024:
-                return self.send_json({"ok": False, "message": "Bitte zuerst eine gültige Audio-Datei auswählen."}, 400)
-
-            jdir = os.path.join(ROOT, "jobs", job)
-            raw_dir = os.path.join(jdir, "raw")
-            os.makedirs(raw_dir, exist_ok=True)
-            dst = os.path.join(raw_dir, fname)
-            with open(dst, "wb") as f:
-                rem = ln
-                while rem > 0:
-                    chunk = self.rfile.read(min(65536, rem))
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    rem -= len(chunk)
-
+            job, fmt, dst, err = self.receive_audio_upload(qs)
+            if err:
+                return self.send_json({"ok": False, "message": err}, 400)
             ok, msg = start_one_click(job, fmt, dst)
             return self.send_json({"ok": ok, "job": job, "message": msg}, 200 if ok else 409)
 

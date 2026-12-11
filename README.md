@@ -14,7 +14,7 @@ Aufgebaut nach dem Prinzip **„Technik teilen, Stil schützen“**:
 1. Repository herunterladen (`git clone https://github.com/Aionardo/aionardo-studio.git` oder als ZIP).
 2. Im Ordner auf **`Studio starten.command`** doppelklicken – dein Browser öffnet die Studio-Oberfläche.
 3. **Beim ersten Start (ca. 1 Minute):** Kanalname eingeben, dein **`avatar.png`** reinziehen und Look wählen (Hintergrund wird automatisch freigestellt).
-4. **Für jedes Video:** Sprachaufnahme reinziehen → **„Fertiges Video erstellen“** klicken → fertig. *(Weitere Posen & Farben kannst du jederzeit über „Avatar & Stil“ hinzufügen.)*
+4. **Für jedes Video:** Sprachaufnahme reinziehen → Szenen & passende Avatar-Posen prüfen (fehlende Haltungen direkt mit Referenz-Prompt über **Higgsfield** erzeugen & reinziehen) → **„Fertiges Video erstellen“** klicken → fertig. *(Weitere Posen & Farben kannst du auch jederzeit über „Avatar & Stil“ verwalten.)*
 
 ### Weg B: Direkt im Terminal
 ```bash

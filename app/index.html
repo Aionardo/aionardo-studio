@@ -14,6 +14,7 @@
       --muted: #6B635B;
       --accent: #DC7859;
       --ok: #4E7A58;
+      --warn: #B8651B;
     }
     * { box-sizing: border-box; }
     body {
@@ -24,7 +25,7 @@
       min-height: 100vh;
       transition: background 0.2s ease, color 0.2s ease;
     }
-    .page { max-width: 720px; margin: 0 auto; padding: 34px 20px 64px; }
+    .page { max-width: 780px; margin: 0 auto; padding: 34px 20px 64px; }
     header {
       display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 26px; flex-wrap: wrap;
     }
@@ -44,7 +45,6 @@
     .ghost-btn { color: var(--ink); cursor: pointer; }
     .ghost-btn:hover { border-color: var(--accent); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-    .dot.warn { background: #C26B27; }
     .setup-btn {
       padding: 8px 14px; font-size: 13px; font-weight: 600; border: 0;
       border-radius: 999px; background: var(--ink); color: var(--card); cursor: pointer;
@@ -58,30 +58,28 @@
     .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 8px; }
 
     .dropzone {
-      border: 2px dashed var(--border); border-radius: 14px; padding: 40px 22px;
+      border: 2px dashed var(--border); border-radius: 14px; padding: 38px 22px;
       text-align: center; cursor: pointer; background: var(--surface); transition: 0.15s ease;
     }
+    .dropzone.compact { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
     .dropzone:hover, .dropzone.drag { border-color: var(--accent); }
     .drop-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .dropzone.compact .drop-title { font-size: 15px; margin-bottom: 2px; }
     .drop-sub { font-size: 14px; color: var(--muted); }
-    .file-picked {
-      margin-top: 12px; display: inline-block; padding: 6px 14px; border-radius: 999px;
-      background: var(--bg); font-size: 13px; font-weight: 600; border: 1px solid var(--border);
-    }
     .avatar-preview {
       max-height: 128px; max-width: 140px; border-radius: 10px; margin: 10px auto 4px; display: block; object-fit: contain;
     }
 
-    input[type="text"], .options input {
-      width: 100%; padding: 12px 14px; font-size: 15px; border-radius: 11px;
-      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    input[type="text"], textarea, select {
+      width: 100%; padding: 11px 13px; font-size: 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-family: inherit;
     }
-    .options { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px; }
+    .options { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
     .options input { flex: 1 1 220px; width: auto; }
 
     .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 11px; overflow: hidden; background: var(--surface); }
     .seg button {
-      border: 0; background: transparent; padding: 11px 14px; font-size: 13px; font-weight: 600;
+      border: 0; background: transparent; padding: 10px 14px; font-size: 13px; font-weight: 600;
       color: var(--muted); cursor: pointer;
     }
     .seg button.active { background: var(--ink); color: var(--card); }
@@ -111,12 +109,55 @@
     .chip-toggle.active { border-color: var(--accent); color: var(--ink); }
 
     .main-btn {
-      width: 100%; margin-top: 20px; padding: 15px 20px; font-size: 17px; font-weight: 700;
+      width: 100%; margin-top: 18px; padding: 15px 20px; font-size: 17px; font-weight: 700;
       border: 0; border-radius: 12px; background: var(--accent); color: #FFF; cursor: pointer;
     }
     .main-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .sec-btn {
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .sec-btn:hover { border-color: var(--accent); }
+    .accent-sm-btn {
+      padding: 8px 13px; border-radius: 10px; border: 0; background: var(--accent);
+      color: #FFF; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .link-btn {
+      background: none; border: 0; color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; padding: 0;
+    }
 
-    .progress-wrap { margin-top: 22px; text-align: center; }
+    /* Storyboard (Bilder & Text vor dem Bauen) */
+    .sb-wrap { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border); }
+    .sb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .sb-head h2 { margin: 0; font-size: 18px; }
+    .sb-list { display: flex; flex-direction: column; gap: 12px; }
+    .sb-card {
+      display: flex; gap: 16px; align-items: stretch; padding: 14px; border-radius: 14px;
+      border: 1px solid var(--border); background: var(--surface); transition: border-color 0.15s;
+    }
+    .sb-card.missing { border-style: dashed; border-color: var(--warn); }
+    .sb-avatar {
+      flex: 0 0 108px; min-height: 128px; border-radius: 11px; background: var(--bg);
+      border: 1px solid var(--border); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 8px; text-align: center; gap: 6px;
+    }
+    .sb-avatar.drag { border-color: var(--accent); border-style: dashed; }
+    .sb-avatar img { max-width: 92px; max-height: 114px; object-fit: contain; display: block; }
+    .sb-miss-tag { font-size: 11px; font-weight: 700; color: var(--warn); }
+
+    .sb-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .sb-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sb-time { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .sb-pose-select { width: auto; min-width: 190px; padding: 6px 10px; font-size: 13px; font-weight: 600; background: var(--card); }
+    .sb-text {
+      width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 14px; line-height: 1.45; resize: vertical; min-height: 62px;
+    }
+    .sb-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .badge-ok { font-size: 12px; font-weight: 600; color: var(--ok); }
+
+    .progress-wrap { margin-top: 20px; text-align: center; }
     .progress-bar {
       width: 100%; height: 10px; background: var(--surface); border: 1px solid var(--border);
       border-radius: 999px; overflow: hidden; margin-top: 10px;
@@ -126,14 +167,6 @@
     .result-wrap { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
     video { width: 100%; border-radius: 12px; background: #000; display: block; }
     .result-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; flex-wrap: wrap; }
-    .sec-btn {
-      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .sec-btn:hover { border-color: var(--accent); }
-    .link-btn {
-      background: none; border: 0; color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; padding: 0;
-    }
 
     .recent { margin-top: 26px; text-align: center; }
     .recent-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
@@ -144,7 +177,7 @@
     }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(20, 18, 16, 0.5);
+      position: fixed; inset: 0; background: rgba(20, 18, 16, 0.54);
       display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 40;
     }
     .modal-card {
@@ -152,8 +185,8 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 18px;
       padding: 24px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
     }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    .modal-head h2 { margin: 0; font-size: 20px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 10px; }
+    .modal-head h2 { margin: 0; font-size: 19px; }
     .section-sep { border-top: 1px solid var(--border); margin: 22px 0; padding-top: 20px; }
 
     .pose-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 12px; margin-top: 14px; }
@@ -183,13 +216,23 @@
       font-size: 13px; line-height: 1; cursor: pointer;
     }
 
+    .hf-ref-row { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 14px; }
+    .hf-ref-row img { width: 58px; height: 74px; object-fit: contain; background: var(--bg); border-radius: 8px; border: 1px solid var(--border); }
+    .cand-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+    .cand-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); text-align: center; }
+    .cand-card img { max-height: 160px; max-width: 100%; object-fit: contain; background: var(--bg); border-radius: 8px; padding: 6px; margin-bottom: 10px; }
+
     .notice-box {
       margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface);
       border: 1px solid var(--border); font-size: 13px; line-height: 1.45; color: var(--ink);
     }
     .error-msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #FCECE8; color: #8E2B18; font-size: 14px; }
     .hidden { display: none !important; }
-    @media (max-width: 560px) { .preset-row { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) {
+      .preset-row { grid-template-columns: repeat(2, 1fr); }
+      .sb-card { flex-direction: column; }
+      .sb-avatar { flex: none; min-height: 110px; }
+    }
   </style>
 </head>
 <body>
@@ -202,7 +245,7 @@
       <div id="headerRight" class="head-actions"></div>
     </header>
 
-    <!-- Ansicht 1: Einmaliges Einrichten für neue YouTuber (nur Kanalname + avatar.png) -->
+    <!-- Ansicht 1: Einmaliges Einrichten für neue YouTuber -->
     <div id="onboardingCard" class="card hidden">
       <h2 style="margin:0 0 6px;font-size:21px;">Starte deinen Kanal</h2>
       <p class="card-lead">Du brauchst nur deinen Kanalnamen und ein Bild deiner Figur. Danach ziehst du einfach deine Sprachaufnahme rein und bekommst ein fertiges Video.</p>
@@ -216,7 +259,6 @@
         <img id="onbPreview" class="avatar-preview hidden" alt="Vorschau" />
         <div class="drop-title" id="onbDropTitle">avatar.png hier reinziehen</div>
         <div class="drop-sub">oder klicken — Hintergrund wird automatisch entfernt</div>
-        <div id="onbFileLabel" class="file-picked hidden"></div>
       </div>
 
       <label class="field-label">3. Hintergrund &amp; Look wählen</label>
@@ -233,13 +275,17 @@
       <div id="onbError" class="error-msg hidden"></div>
     </div>
 
-    <!-- Ansicht 2: Ruhige 1-Seiten-App für fertige Videos -->
+    <!-- Ansicht 2: Ruhige 1-Seiten-App -> Audio reinziehen -> Szenen & Bilder prüfen -> Fertiges Video bauen -->
     <div id="studioCard" class="card hidden">
       <input type="file" id="fileInput" accept=".wav,.m4a,.mp3,.mp4" class="hidden" />
+      <input type="file" id="inlinePoseFileInput" accept=".png,.jpg,.jpeg,.webp" class="hidden" />
+
       <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
-        <div class="drop-title">Sprachaufnahme hier reinziehen</div>
-        <div class="drop-sub">oder hier klicken, um deine Audio-Datei auszuwählen</div>
-        <div id="fileLabel" class="file-picked hidden"></div>
+        <div>
+          <div class="drop-title" id="dropTitle">Sprachaufnahme hier reinziehen</div>
+          <div class="drop-sub" id="dropSub">oder klicken — danach zeigen wir dir zuerst die passenden Bilder &amp; Texte</div>
+        </div>
+        <button id="changeAudioBtn" type="button" class="sec-btn hidden" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Andere Aufnahme</button>
       </div>
 
       <div class="options">
@@ -250,14 +296,22 @@
         </div>
       </div>
 
-      <button id="createBtn" class="main-btn" onclick="startBuild()" disabled>Fertiges Video erstellen</button>
-
       <div id="progressWrap" class="progress-wrap hidden">
         <div id="progressText" style="font-weight:600;font-size:15px;">Wird vorbereitet…</div>
-        <div class="progress-bar"><div id="progressFill" class="progress-fill" style="width:10%"></div></div>
+        <div class="progress-bar"><div id="progressFill" class="progress-fill" style="width:15%"></div></div>
       </div>
 
       <div id="errorBox" class="error-msg hidden"></div>
+
+      <!-- Szenen-Vorschau vor dem Video-Bau -->
+      <div id="storyboardWrap" class="sb-wrap hidden">
+        <div class="sb-head">
+          <h2 id="sbTitle">Szenen &amp; Haltungen</h2>
+          <span id="sbMissingSummary" style="font-size:13px;color:var(--muted);"></span>
+        </div>
+        <div id="storyboardList" class="sb-list"></div>
+        <button id="buildVideoBtn" class="main-btn" onclick="buildReviewedVideo()">Fertiges Video erstellen</button>
+      </div>
 
       <div id="resultWrap" class="result-wrap hidden">
         <video id="resultVideo" controls></video>
@@ -274,7 +328,53 @@
     </div>
   </div>
 
-  <!-- Kompaktes Fenster: Avatar-Posen & Stil anpassen -->
+  <!-- Higgsfield-Generator / Ergebnis-Auswahl für eine fehlende Pose -->
+  <div id="hfModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeHfModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="hfModalTitle">Pose über Higgsfield generieren</h2>
+        <button class="sec-btn" type="button" onclick="closeHfModal()">Schließen</button>
+      </div>
+
+      <div class="hf-ref-row">
+        <img id="hfRefImg" alt="Hauptcharakter" />
+        <div style="flex:1 1 auto;">
+          <div style="font-weight:700;font-size:14px;">Referenz: Dein Hauptcharakter (standard.png)</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:2px;">Wird beim Generieren automatisch als Vorlage für Gesicht, Stil &amp; Farben genommen.</div>
+        </div>
+        <a id="hfRefDownload" class="sec-btn" href="/media/pose?file=standard" download="hauptcharakter.png">Speichern</a>
+      </div>
+
+      <label class="field-label" for="hfPromptBox" style="margin-top:0;">Prompt für diese Haltung</label>
+      <textarea id="hfPromptBox" rows="3"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button id="hfRunBtn" type="button" class="accent-sm-btn" onclick="runHiggsfieldAction()">Über Higgsfield generieren</button>
+        <button type="button" class="sec-btn" onclick="copyHfPrompt()">Prompt kopieren</button>
+        <a class="sec-btn" href="https://higgsfield.ai/" target="_blank" rel="noopener">Higgsfield öffnen ↗</a>
+      </div>
+
+      <div id="hfBusy" class="progress-wrap hidden">
+        <div style="font-weight:600;font-size:14px;">Higgsfield erzeugt Vorschläge mit deinem Hauptcharakter…</div>
+      </div>
+
+      <div id="hfStatusBox" class="notice-box hidden"></div>
+
+      <!-- Falls Higgsfield CLI Ergebnisse geliefert hat: bestes Bild auswählen -->
+      <div id="hfCandidatesWrap" class="hidden" style="margin-top:16px;">
+        <div style="font-weight:700;font-size:14px;">Wähle das beste Avatar-Ergebnis:</div>
+        <div id="hfCandidatesGrid" class="cand-grid"></div>
+      </div>
+
+      <!-- Direktes Reinziehen / Einfügen (Cmd+V) des besten Higgsfield-Bildes -->
+      <div id="hfResultDrop" class="dropzone" style="margin-top:16px;padding:24px;" onclick="document.getElementById('hfResultInput').click()">
+        <input type="file" id="hfResultInput" accept=".png,.jpg,.jpeg,.webp" class="hidden" />
+        <div class="drop-title" style="font-size:15px;">Bestes Higgsfield-Ergebnis hier reinziehen</div>
+        <div class="drop-sub">oder klicken bzw. kopiertes Bild mit <strong>Cmd+V</strong> einfügen — Hintergrund wird automatisch entfernt &amp; gespeichert</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fenster: Avatar-Posen & Stil anpassen -->
   <div id="styleModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeStyleModal()">
     <div class="modal-card">
       <div class="modal-head">
@@ -299,7 +399,7 @@
           <div>
             <strong style="font-size:16px;">Figuren-Posen</strong>
             <div style="font-size:13px;color:var(--muted);margin-top:3px;">
-              Schon mit deiner Standard-Figur laufen alle Videos. Weitere Posen machen Szenen lebendiger — Bilder einfach hier reinziehen.
+              Schon mit deiner Standard-Figur laufen alle Videos. Fehlende Posen kannst du direkt reinziehen oder über Higgsfield erzeugen.
             </div>
           </div>
           <button class="sec-btn" type="button" onclick="uploadCustomPosePrompt()">+ Eigene Pose</button>
@@ -314,13 +414,15 @@
 
   <script>
     let STATE = null;
-    let SELECTED_FILE = null;
+    let ACTIVE_JOB = '';
+    let FORMAT = '16:9';
+    let STORYBOARD = [];
     let ONB_FILE = null;
     let ONB_PRESET = 'alabaster';
     let ONB_AUTO_ACCENT = true;
     let EDIT_PRESET = 'alabaster';
     let ACTIVE_POSE_TARGET = 'standard';
-    let FORMAT = '16:9';
+    let HF_TARGET_POSE = '';
     let ACTIVE_RESULT_JOB = '';
     let POLL = null;
 
@@ -336,8 +438,8 @@
     }
 
     const fi = document.getElementById('fileInput');
-    bindDrop(document.getElementById('dropzone'), pickAudioFile);
-    fi.addEventListener('change', () => { if (fi.files[0]) pickAudioFile(fi.files[0]); });
+    bindDrop(document.getElementById('dropzone'), analyzeAudioFile);
+    fi.addEventListener('change', () => { if (fi.files[0]) analyzeAudioFile(fi.files[0]); fi.value = ''; });
 
     const onbFi = document.getElementById('onbFileInput');
     bindDrop(document.getElementById('onbDropzone'), pickOnboardingAvatar);
@@ -349,10 +451,41 @@
       poseFi.value = '';
     });
 
+    const inlinePoseFi = document.getElementById('inlinePoseFileInput');
+    inlinePoseFi.addEventListener('change', () => {
+      if (inlinePoseFi.files[0]) uploadPoseFile(ACTIVE_POSE_TARGET, inlinePoseFi.files[0]);
+      inlinePoseFi.value = '';
+    });
+
+    const hfFi = document.getElementById('hfResultInput');
+    bindDrop(document.getElementById('hfResultDrop'), file => uploadHfPoseResult(file));
+    hfFi.addEventListener('change', () => {
+      if (hfFi.files[0]) uploadHfPoseResult(hfFi.files[0]);
+      hfFi.value = '';
+    });
+
+    // Cmd+V Einfügen direkt für generierte Higgsfield-Bilder
+    document.addEventListener('paste', e => {
+      if (document.getElementById('hfModal').classList.contains('hidden')) return;
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          const blob = it.getAsFile();
+          if (blob) { uploadHfPoseResult(blob); break; }
+        }
+      }
+    });
+
     function cleanName(fname) {
       return fname.replace(/\.[^.]+$/, '').toLowerCase()
         .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
         .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'mein-video';
+    }
+
+    function fmtSec(s) {
+      const m = Math.floor((s || 0) / 60);
+      const sec = Math.floor((s || 0) % 60);
+      return `${m}:${String(sec).padStart(2, '0')}`;
     }
 
     function applyThemeColors(th) {
@@ -388,10 +521,7 @@
 
     function pickOnboardingAvatar(file) {
       ONB_FILE = file;
-      const lbl = document.getElementById('onbFileLabel');
-      lbl.textContent = file.name;
-      lbl.classList.remove('hidden');
-      document.getElementById('onbDropTitle').textContent = 'Bild ausgewählt';
+      document.getElementById('onbDropTitle').textContent = 'Bild ausgewählt: ' + file.name;
       const prev = document.getElementById('onbPreview');
       prev.src = URL.createObjectURL(file);
       prev.classList.remove('hidden');
@@ -428,29 +558,18 @@
       await refreshState();
     }
 
-    function pickAudioFile(file) {
-      SELECTED_FILE = file;
-      const lbl = document.getElementById('fileLabel');
-      lbl.textContent = file.name;
-      lbl.classList.remove('hidden');
-      const nameInput = document.getElementById('jobName');
-      if (!nameInput.value.trim()) nameInput.value = cleanName(file.name);
-      document.getElementById('createBtn').disabled = false;
-      document.getElementById('errorBox').classList.add('hidden');
-    }
-
-    function setFormat(fmt) {
-      FORMAT = fmt;
-      document.getElementById('fmt169').classList.toggle('active', fmt === '16:9');
-      document.getElementById('fmt916').classList.toggle('active', fmt === '9:16');
-    }
-
     function renderOnbPresets() {
       renderPresetTiles('onbPresetRow', ONB_PRESET, pr => {
         ONB_PRESET = pr.id;
         document.getElementById('onbColorPicker').value = pr.accent;
         renderOnbPresets();
       });
+    }
+
+    function setFormat(fmt) {
+      FORMAT = fmt;
+      document.getElementById('fmt169').classList.toggle('active', fmt === '16:9');
+      document.getElementById('fmt916').classList.toggle('active', fmt === '9:16');
     }
 
     async function refreshState() {
@@ -500,9 +619,7 @@
       document.getElementById('onboardingCard').classList.toggle('hidden', st.hasBrand);
       document.getElementById('studioCard').classList.toggle('hidden', !st.hasBrand);
 
-      if (!st.hasBrand) {
-        renderOnbPresets();
-      }
+      if (!st.hasBrand) renderOnbPresets();
 
       const jobs = st.hasBrand ? (data.jobs || []) : [];
       const rw = document.getElementById('recentWrap');
@@ -525,8 +642,351 @@
         renderStyleModal();
       }
       applyTask(data.task);
+      if (STORYBOARD.length) renderStoryboard();
     }
 
+    function allPoseOptions() {
+      const st = (STATE && STATE.status) || {};
+      const map = new Map();
+      (st.poseSlots || []).forEach(s => map.set(s.id, s.title));
+      (st.poses || []).forEach(p => { if (!map.has(p)) map.set(p, p); });
+      return Array.from(map.entries()).map(([id, title]) => ({ id, title }));
+    }
+
+    function poseExists(poseId) {
+      const poses = (STATE && STATE.status && STATE.status.poses) || [];
+      return poses.includes(poseId);
+    }
+
+    function poseDisplayName(poseId) {
+      const opt = allPoseOptions().find(o => o.id === poseId);
+      return opt ? opt.title : poseId;
+    }
+
+    function renderStoryboard() {
+      const wrap = document.getElementById('storyboardWrap');
+      const list = document.getElementById('storyboardList');
+      if (!STORYBOARD.length) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      document.getElementById('sbTitle').textContent = `Deine Szenen (${STORYBOARD.length}) — erst prüfen, dann Video bauen`;
+
+      const missingCount = STORYBOARD.filter(c => !poseExists(c.pose)).length;
+      document.getElementById('sbMissingSummary').textContent = missingCount
+        ? `${missingCount} Szene(n) ohne eigenes Bild — direkt hier per Higgsfield erzeugen`
+        : 'Alle benötigten Avatar-Bilder sind bereit';
+
+      const opts = allPoseOptions();
+      list.innerHTML = '';
+
+      STORYBOARD.forEach((ch, idx) => {
+        const hasImg = poseExists(ch.pose);
+        const card = document.createElement('div');
+        card.className = 'sb-card' + (hasImg ? '' : ' missing');
+
+        const av = document.createElement('div');
+        av.className = 'sb-avatar';
+        if (hasImg) {
+          av.innerHTML = `<img src="/media/pose?file=${encodeURIComponent(ch.pose)}&t=${Date.now()}" alt="${ch.pose}" />`;
+        } else {
+          av.innerHTML = `
+            <div class="sb-miss-tag">Fehlt noch</div>
+            <div style="font-size:12px;color:var(--muted);">${poseDisplayName(ch.pose)}</div>`;
+        }
+        bindDrop(av, file => uploadPoseFile(ch.pose, file));
+
+        const body = document.createElement('div');
+        body.className = 'sb-body';
+
+        const top = document.createElement('div');
+        top.className = 'sb-top';
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'sb-time';
+        timeSpan.textContent = `Kapitel ${idx + 1} · ${fmtSec(ch.start)} – ${fmtSec(ch.end)}`;
+
+        const sel = document.createElement('select');
+        sel.className = 'sb-pose-select';
+        opts.forEach(o => {
+          const op = document.createElement('option');
+          op.value = o.id;
+          op.textContent = `${o.title} (${poseExists(o.id) ? '✓ Bild da' : 'Bild fehlt'})`;
+          if (o.id === ch.pose) op.selected = true;
+          sel.appendChild(op);
+        });
+        sel.onchange = () => {
+          STORYBOARD[idx].pose = sel.value;
+          renderStoryboard();
+        };
+
+        top.appendChild(timeSpan);
+        top.appendChild(sel);
+
+        const ta = document.createElement('textarea');
+        ta.className = 'sb-text';
+        ta.value = ch.text || '';
+        ta.onchange = () => { STORYBOARD[idx].text = ta.value; };
+
+        const actions = document.createElement('div');
+        actions.className = 'sb-actions';
+        if (hasImg) {
+          actions.innerHTML = `<span class="badge-ok">✓ ${poseDisplayName(ch.pose)} wird verwendet</span>`;
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'mini-btn';
+          upBtn.style.flex = '0 0 auto';
+          upBtn.textContent = 'Bild tauschen';
+          upBtn.onclick = () => { ACTIVE_POSE_TARGET = ch.pose; inlinePoseFi.click(); };
+          actions.appendChild(upBtn);
+        } else {
+          const genBtn = document.createElement('button');
+          genBtn.type = 'button';
+          genBtn.className = 'accent-sm-btn';
+          genBtn.textContent = 'Über Higgsfield generieren';
+          genBtn.onclick = () => openHfModal(ch.pose);
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'sec-btn';
+          upBtn.textContent = 'Bild reinziehen / wählen';
+          upBtn.onclick = () => { ACTIVE_POSE_TARGET = ch.pose; inlinePoseFi.click(); };
+
+          actions.appendChild(genBtn);
+          actions.appendChild(upBtn);
+        }
+
+        body.appendChild(top);
+        body.appendChild(ta);
+        body.appendChild(actions);
+
+        card.appendChild(av);
+        card.appendChild(body);
+        list.appendChild(card);
+      });
+    }
+
+    async function analyzeAudioFile(file) {
+      const nameInput = document.getElementById('jobName');
+      const job = cleanName(nameInput.value.trim() || file.name);
+      nameInput.value = job;
+      ACTIVE_JOB = job;
+      STORYBOARD = [];
+      document.getElementById('storyboardWrap').classList.add('hidden');
+
+      document.getElementById('dropzone').classList.add('compact');
+      document.getElementById('dropTitle').textContent = file.name;
+      document.getElementById('dropSub').textContent = 'Aufnahme geladen';
+      document.getElementById('changeAudioBtn').classList.remove('hidden');
+
+      document.getElementById('resultWrap').classList.add('hidden');
+      document.getElementById('errorBox').classList.add('hidden');
+      document.getElementById('progressWrap').classList.remove('hidden');
+      document.getElementById('progressText').textContent = 'Stimme wird gesäubert & in Szenen aufgeteilt…';
+      document.getElementById('progressFill').style.width = '15%';
+
+      const url = `/api/analyze-audio?job=${encodeURIComponent(job)}&format=${encodeURIComponent(FORMAT)}&filename=${encodeURIComponent(file.name)}`;
+      const res = await fetch(url, { method: 'POST', body: file });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        document.getElementById('progressWrap').classList.add('hidden');
+        document.getElementById('errorBox').textContent = data.message || 'Analyse fehlgeschlagen.';
+        document.getElementById('errorBox').classList.remove('hidden');
+        return;
+      }
+      if (!POLL) POLL = setInterval(pollTask, 700);
+    }
+
+    async function buildReviewedVideo() {
+      if (!ACTIVE_JOB || !STORYBOARD.length) return;
+      document.getElementById('buildVideoBtn').disabled = true;
+      document.getElementById('errorBox').classList.add('hidden');
+      document.getElementById('resultWrap').classList.add('hidden');
+      document.getElementById('progressWrap').classList.remove('hidden');
+      document.getElementById('progressText').textContent = 'Video wird mit deinen Szenen gebaut…';
+      document.getElementById('progressFill').style.width = '25%';
+
+      const res = await fetch('/api/build-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job: ACTIVE_JOB,
+          format: FORMAT,
+          chapters: STORYBOARD,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        document.getElementById('buildVideoBtn').disabled = false;
+        document.getElementById('progressWrap').classList.add('hidden');
+        document.getElementById('errorBox').textContent = data.message || 'Video-Bau fehlgeschlagen.';
+        document.getElementById('errorBox').classList.remove('hidden');
+        return;
+      }
+      if (!POLL) POLL = setInterval(pollTask, 700);
+    }
+
+    function applyTask(task) {
+      const pw = document.getElementById('progressWrap');
+      const eb = document.getElementById('errorBox');
+      const buildBtn = document.getElementById('buildVideoBtn');
+
+      if (!task || task.status === 'idle') {
+        pw.classList.add('hidden');
+        return;
+      }
+      if (task.running) {
+        pw.classList.remove('hidden');
+        eb.classList.add('hidden');
+        buildBtn.disabled = true;
+        document.getElementById('progressText').textContent = task.step || 'Wird erstellt…';
+        document.getElementById('progressFill').style.width = (task.progress || 15) + '%';
+        if (!POLL) POLL = setInterval(pollTask, 700);
+      } else {
+        if (POLL) { clearInterval(POLL); POLL = null; }
+        buildBtn.disabled = false;
+        pw.classList.add('hidden');
+        if (task.status === 'analyzed') {
+          if (task.job) {
+            ACTIVE_JOB = task.job;
+            document.getElementById('jobName').value = task.job;
+          }
+          STORYBOARD = (task.storyboard || []).map(c => ({ ...c }));
+          renderStoryboard();
+        } else if (task.status === 'ok') {
+          if (task.job) showResult(task.job);
+        } else if (task.status === 'error') {
+          eb.textContent = task.error || 'Etwas hat nicht geklappt.';
+          eb.classList.remove('hidden');
+        }
+      }
+    }
+
+    async function pollTask() {
+      const res = await fetch('/api/task');
+      const t = await res.json();
+      applyTask(t);
+      if (!t.running && t.status === 'ok') await refreshState();
+    }
+
+    async function runSetup() {
+      await fetch('/api/setup', { method: 'POST' });
+      await refreshState();
+    }
+
+    /* Higgsfield Modal (Referenz + Prompt + CLI-Varianten / Drag+Cmd+V) */
+    function openHfModal(poseId) {
+      HF_TARGET_POSE = poseId;
+      const st = (STATE && STATE.status) || {};
+      const slot = (st.poseSlots || []).find(s => s.id === poseId);
+      const refName = (st.poses && st.poses[0]) || 'standard';
+
+      document.getElementById('hfModalTitle').textContent = `Pose „${poseDisplayName(poseId)}“ über Higgsfield erzeugen`;
+      document.getElementById('hfRefImg').src = `/media/pose?file=${encodeURIComponent(refName)}&t=${Date.now()}`;
+      document.getElementById('hfRefDownload').href = `/media/pose?file=${encodeURIComponent(refName)}`;
+      document.getElementById('hfPromptBox').value = (slot && slot.prompt)
+        || `Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. New pose: ${poseId.replace(/_/g, ' ')}. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration.`;
+
+      document.getElementById('hfBusy').classList.add('hidden');
+      document.getElementById('hfStatusBox').classList.add('hidden');
+      document.getElementById('hfCandidatesWrap').classList.add('hidden');
+      document.getElementById('hfModal').classList.remove('hidden');
+      copyHfPrompt(true);
+    }
+
+    function closeHfModal() {
+      document.getElementById('hfModal').classList.add('hidden');
+    }
+
+    async function copyHfPrompt(silent = false) {
+      const txt = document.getElementById('hfPromptBox').value.trim();
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        if (!silent) {
+          const box = document.getElementById('hfStatusBox');
+          box.textContent = 'Prompt in die Zwischenablage kopiert! Bei Higgsfield zusammen mit dem Referenzbild einfügen.';
+          box.classList.remove('hidden');
+        }
+      } catch (_) {}
+    }
+
+    async function runHiggsfieldAction() {
+      const busy = document.getElementById('hfBusy');
+      const box = document.getElementById('hfStatusBox');
+      const cWrap = document.getElementById('hfCandidatesWrap');
+      const cGrid = document.getElementById('hfCandidatesGrid');
+      const btn = document.getElementById('hfRunBtn');
+
+      btn.disabled = true;
+      busy.classList.remove('hidden');
+      box.classList.add('hidden');
+      cWrap.classList.add('hidden');
+
+      const prompt = document.getElementById('hfPromptBox').value.trim();
+      const res = await fetch('/api/generate-pose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pose: HF_TARGET_POSE, prompt, preferHiggsfieldWeb: true }),
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      busy.classList.add('hidden');
+
+      if (!res.ok || !data.ok) {
+        box.textContent = data.message || 'Anfrage fehlgeschlagen.';
+        box.classList.remove('hidden');
+        return;
+      }
+
+      if (data.method === 'higgsfield_candidates' && data.candidates && data.candidates.length) {
+        cGrid.innerHTML = '';
+        data.candidates.forEach(c => {
+          const d = document.createElement('div');
+          d.className = 'cand-card';
+          d.innerHTML = `<img src="/media/candidate?file=${encodeURIComponent(c.id)}&t=${Date.now()}" alt="Vorschlag" />`;
+          const pick = document.createElement('button');
+          pick.type = 'button';
+          pick.className = 'accent-sm-btn';
+          pick.textContent = 'Bestes Ergebnis übernehmen';
+          pick.onclick = () => acceptCandidate(c.id);
+          d.appendChild(pick);
+          cGrid.appendChild(d);
+        });
+        cWrap.classList.remove('hidden');
+        return;
+      }
+
+      await copyHfPrompt(true);
+      box.innerHTML = (data.message ? `<strong>${data.message}</strong><br>` : '') +
+        'Der Prompt wurde automatisch kopiert. Klicke auf <strong>„Higgsfield öffnen“</strong>, lade links dein Referenzbild hoch, füge den Prompt ein und ziehe danach dein bestes Ergebnis einfach unten in das Feld (oder drücke <strong>Cmd+V</strong>).';
+      box.classList.remove('hidden');
+    }
+
+    async function acceptCandidate(candidateId) {
+      const res = await fetch('/api/accept-candidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ candidate: candidateId, pose: HF_TARGET_POSE }),
+      });
+      if (res.ok) {
+        closeHfModal();
+        await refreshState();
+      }
+    }
+
+    async function uploadHfPoseResult(file) {
+      const box = document.getElementById('hfStatusBox');
+      box.textContent = `Ergebnis wird freigestellt & als „${poseDisplayName(HF_TARGET_POSE)}“ gespeichert…`;
+      box.classList.remove('hidden');
+      const ok = await uploadPoseFile(HF_TARGET_POSE, file);
+      if (ok) {
+        closeHfModal();
+      }
+    }
+
+    /* Avatar & Stil Modal */
     function openStyleModal() {
       const th = (STATE && STATE.status && STATE.status.theme) || {};
       document.getElementById('editBrandName').value = th.brandName || 'Mein Kanal';
@@ -580,7 +1040,7 @@
           <div class="pose-hint">${slot.hint}</div>
           <div class="pose-btns">
             <button class="mini-btn" type="button" onclick="pickPoseFile('${slot.id}')">${has ? 'Ersetzen' : 'Bild wählen'}</button>
-            ${slot.id !== 'standard' ? `<button class="mini-btn" type="button" onclick="requestPoseIdea('${slot.id}')">${st.drawThings ? 'KI erzeugen' : 'Prompt'}</button>` : ''}
+            ${slot.id !== 'standard' ? `<button class="mini-btn" type="button" onclick="closeStyleModal(); openHfModal('${slot.id}')">Higgsfield</button>` : ''}
           </div>`;
 
         bindDrop(card, file => uploadPoseFile(slot.id, file));
@@ -603,17 +1063,27 @@
 
     async function uploadPoseFile(poseId, file) {
       const info = document.getElementById('poseInfoBox');
-      info.textContent = `„${poseId}“ wird freigestellt…`;
-      info.classList.remove('hidden');
-      const url = `/api/add-pose?pose=${encodeURIComponent(poseId)}&filename=${encodeURIComponent(file.name)}`;
+      if (!document.getElementById('styleModal').classList.contains('hidden')) {
+        info.textContent = `„${poseId}“ wird freigestellt…`;
+        info.classList.remove('hidden');
+      }
+      const url = `/api/add-pose?pose=${encodeURIComponent(poseId)}&filename=${encodeURIComponent(file.name || poseId + '.png')}`;
       const res = await fetch(url, { method: 'POST', body: file });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        info.textContent = data.message || 'Bild konnte nicht übernommen werden.';
-        return;
+        if (!document.getElementById('styleModal').classList.contains('hidden')) {
+          info.textContent = data.message || 'Bild konnte nicht übernommen werden.';
+        } else {
+          document.getElementById('errorBox').textContent = data.message || 'Bild konnte nicht übernommen werden.';
+          document.getElementById('errorBox').classList.remove('hidden');
+        }
+        return false;
       }
-      info.textContent = `Pose „${poseId}“ wurde freigestellt und gespeichert.`;
+      if (!document.getElementById('styleModal').classList.contains('hidden')) {
+        info.textContent = `Pose „${poseId}“ wurde freigestellt und gespeichert.`;
+      }
       await refreshState();
+      return true;
     }
 
     async function deletePose(poseId) {
@@ -623,28 +1093,6 @@
         body: JSON.stringify({ pose: poseId }),
       });
       await refreshState();
-    }
-
-    async function requestPoseIdea(poseId) {
-      const info = document.getElementById('poseInfoBox');
-      info.textContent = 'Pose wird vorbereitet…';
-      info.classList.remove('hidden');
-      const res = await fetch('/api/generate-pose', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pose: poseId }),
-      });
-      const data = await res.json();
-      if (data.method === 'drawthings') {
-        info.textContent = `Neue Pose „${poseId}“ wurde mit Draw Things erzeugt und freigestellt.`;
-        await refreshState();
-        return;
-      }
-      const prompt = data.prompt || '';
-      if (navigator.clipboard && prompt) {
-        try { await navigator.clipboard.writeText(prompt); } catch (_) {}
-      }
-      info.innerHTML = `<strong>Prompt kopiert!</strong> Lade dein <code>standard.png</code> in Gemini oder ChatGPT hoch, füge diesen Text ein und ziehe das Ergebnis oben auf „${poseId}“:<br><span style="color:var(--muted);">${prompt}</span>`;
     }
 
     async function saveStyleChanges() {
@@ -663,71 +1111,6 @@
       }
     }
 
-    function applyTask(task) {
-      const pw = document.getElementById('progressWrap');
-      const eb = document.getElementById('errorBox');
-      const btn = document.getElementById('createBtn');
-
-      if (!task || task.status === 'idle') {
-        pw.classList.add('hidden');
-        return;
-      }
-      if (task.running) {
-        pw.classList.remove('hidden');
-        eb.classList.add('hidden');
-        btn.disabled = true;
-        document.getElementById('progressText').textContent = task.step || 'Wird erstellt…';
-        document.getElementById('progressFill').style.width = (task.progress || 15) + '%';
-        if (!POLL) POLL = setInterval(pollTask, 800);
-      } else {
-        if (POLL) { clearInterval(POLL); POLL = null; }
-        btn.disabled = !SELECTED_FILE;
-        if (task.status === 'ok') {
-          pw.classList.add('hidden');
-          if (task.job) showResult(task.job);
-        } else if (task.status === 'error') {
-          pw.classList.add('hidden');
-          eb.textContent = task.error || 'Etwas hat nicht geklappt.';
-          eb.classList.remove('hidden');
-        }
-      }
-    }
-
-    async function pollTask() {
-      const res = await fetch('/api/task');
-      const t = await res.json();
-      applyTask(t);
-      if (!t.running) await refreshState();
-    }
-
-    async function runSetup() {
-      await fetch('/api/setup', { method: 'POST' });
-      await refreshState();
-    }
-
-    async function startBuild() {
-      if (!SELECTED_FILE) return;
-      const job = cleanName(document.getElementById('jobName').value || SELECTED_FILE.name);
-      document.getElementById('jobName').value = job;
-      document.getElementById('resultWrap').classList.add('hidden');
-      document.getElementById('createBtn').disabled = true;
-      document.getElementById('progressWrap').classList.remove('hidden');
-      document.getElementById('progressText').textContent = 'Aufnahme wird hochgeladen…';
-      document.getElementById('progressFill').style.width = '8%';
-
-      const url = `/api/one-click?job=${encodeURIComponent(job)}&format=${encodeURIComponent(FORMAT)}&filename=${encodeURIComponent(SELECTED_FILE.name)}`;
-      const res = await fetch(url, { method: 'POST', body: SELECTED_FILE });
-      const data = await res.json();
-      if (!res.ok) {
-        document.getElementById('errorBox').textContent = data.message || 'Start fehlgeschlagen.';
-        document.getElementById('errorBox').classList.remove('hidden');
-        document.getElementById('progressWrap').classList.add('hidden');
-        document.getElementById('createBtn').disabled = false;
-        return;
-      }
-      await refreshState();
-    }
-
     function showResult(job) {
       ACTIVE_RESULT_JOB = job;
       const rw = document.getElementById('resultWrap');
@@ -737,11 +1120,15 @@
     }
 
     function resetForm() {
-      SELECTED_FILE = null;
+      ACTIVE_JOB = '';
+      STORYBOARD = [];
       fi.value = '';
-      document.getElementById('fileLabel').classList.add('hidden');
+      document.getElementById('dropzone').classList.remove('compact');
+      document.getElementById('dropTitle').textContent = 'Sprachaufnahme hier reinziehen';
+      document.getElementById('dropSub').textContent = 'oder klicken — danach zeigen wir dir zuerst die passenden Bilder & Texte';
+      document.getElementById('changeAudioBtn').classList.add('hidden');
       document.getElementById('jobName').value = '';
-      document.getElementById('createBtn').disabled = true;
+      document.getElementById('storyboardWrap').classList.add('hidden');
       document.getElementById('resultWrap').classList.add('hidden');
       document.getElementById('errorBox').classList.add('hidden');
     }
