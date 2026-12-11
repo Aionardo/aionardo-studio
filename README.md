@@ -1,72 +1,59 @@
-# AIonardo Editorial Engine
+# AIonardo Studio
 
-Eine lokale, code-gesteuerte Video- & Audio-Pipeline für Erklärvideos auf macOS (Swift + CoreGraphics + Python + FFmpeg) – entworfen nach dem Prinzip **„Technik teilen, Stil schützen“**:
+Eine lokale Video- & Audio-Pipeline für Erklärvideos auf macOS (`Swift` + `CoreGraphics` + `Python` + `FFmpeg`) nach dem Prinzip **„Technik teilen, Stil schützen“**:
 
-- **Öffentliche Technik (`MIT`):** Render-Engine (`editorial/`), Audio-Schnitt & Mastering (`scripts/`), Quality-Gates und das neutrale Demo-Theme (`themes/demo/`, `examples/demo/`).
-- **Dein eigener Stil (`All Rights Reserved`, lokal per `.gitignore` geschützt):** Charakter-Posen, Farbpalette, Schriften, Prompts, SFX/Musik-Signatur, Kanal-Regeln und deine Video-Jobs liegen unter `brand/`, `regeln/` und `jobs/` und werden **nicht** nach GitHub gepusht. Mehr dazu in [BRAND_NOTICE.md](BRAND_NOTICE.md).
-
----
-
-## Voraussetzungen (macOS)
-
-- macOS Command Line Tools (`swiftc`, `git`)
-- `ffmpeg` & `ffprobe` (`brew install ffmpeg`)
-- Python 3 mit `numpy`, `pillow`, `scipy` (für Transkription optional `mlx-whisper`)
+- **Öffentliche Technik (`MIT`):** Render-Engine (`editorial/`), Audio-Schnitt & Mastering (`scripts/`), QA-Gate, Ein-Klick-Setup und neutrales Demo-Theme (`themes/demo/`, `examples/demo/`).
+- **Dein Stil bleibt privat (`.gitignore`):** Eigene Charakter-Posen, Farben, Schriften, Banner, Prompts, Regeln und Video-Jobs unter `brand/`, `regeln/` und `jobs/` werden **nie** nach GitHub hochgeladen ([BRAND_NOTICE.md](BRAND_NOTICE.md)).
 
 ---
 
-## Schnellstart mit der öffentlichen Demo
-
-Klone das Repo und rendere die neutrale Demo-Szene (ohne fremde Marken-Assets):
+## Start in 3 Befehlen (macOS)
 
 ```bash
-bash editorial/render.sh demo scene 0
-bash editorial/render.sh demo assemble
+git clone https://github.com/Aionardo/aionardo-studio.git
+cd aionardo-studio
+./studio setup
 ```
 
-Das Ergebnis liegt unter `examples/demo/outputs/final.mp4`, das 2×2-Vorschaubild unter `examples/demo/cache/preview_00.png`.
+`./studio setup` prüft automatisch `swiftc` und `ffmpeg`, richtet bei Bedarf `.venv` (`numpy`, `pillow`, `scipy`) ein, legt deine lokalen Vorlagen in `brand/` an, erzeugt lokale Sound-Effekte/Musikbetten und rendert sofort das Demo-Video.
 
 ---
 
-## Eigenes Brand-Setup anlegen („Bring Your Own Style“)
+## Die wichtigsten Befehle (`./studio`)
 
-1. Templates kopieren (beide Zieldateien sind über `.gitignore` automatisch lokal geschützt):
-   ```bash
-   cp brand/theme.template.json brand/theme.json
-   cp brand/frame.template.md brand/frame.md
-   ```
-2. Lokale SFX & Musikbetten generieren (optional, landet ebenfalls im ignorierten `brand/`-Ordner):
-   ```bash
-   python3 scripts/build_sfx_library.py
-   python3 scripts/build_editorial_music.py
-   ```
-3. Eigene Charakter-Posen nach `brand/posen/` legen (`standard.png`, `zeigen.png`, `nachdenklich.png`, …) und Farben/Fonts in `brand/theme.json` eintragen. Sobald `brand/theme.json` existiert, lädt `editorial/render.sh` automatisch dein Theme statt `themes/demo/`.
-4. Neuen Video-Job starten:
-   ```bash
-   bash editorial/render.sh new mein-erstes-video
-   python3 scripts/audio_schnitt.py rohaufnahme.wav --job mein-erstes-video
-   bash editorial/render.sh mein-erstes-video scene 0
-   bash editorial/render.sh mein-erstes-video assemble
-   ```
+| Befehl | Was passiert |
+|---|---|
+| `./studio` | Öffnet ein einfaches Auswahlmenü |
+| `./studio setup` | Einmaliges Einrichten + Demo-Test (überschreibt keine bestehenden `brand/`-Daten) |
+| `./studio doctor` | Prüft System, Python, Theme, SFX und Musik |
+| `./studio demo --open` | Rendert die Demo-Szene und öffnet `examples/demo/outputs/final.mp4` |
+| `./studio neu mein-video` | Legt ein neues 16:9-Video-Projekt an (`--short` für 9:16) |
+| `./studio audio aufnahme.wav mein-video` | Entfernt Stille/Fehlstarts, glättet Pausen und mastert auf −14 LUFS |
+| `./studio vorschau mein-video 0` | Rendert genau Szene 0 + erzeugt das 2×2-Vorschaubild `preview_00.png` |
+| `./studio bauen mein-video` | Baut das fertige Video zusammen inkl. SFX, Musikbett & Qualitäts-Check |
 
 ---
 
-## Architektur & Dateien
+## Eigenes Brand-Setup („Bring Your Own Style“)
+
+Nach `./studio setup` liegen deine lokalen Konfigurationsdateien (automatisch per `.gitignore` geschützt) unter `brand/`:
+1. Farben, Fonts und Posen-Ordner in `brand/theme.json` anpassen.
+2. Eigene Charakter-PNGs nach `brand/posen/` legen (`standard.png`, `zeigen.png`, `nachdenklich.png`, …).
+3. Sobald `brand/theme.json` existiert, nutzt `./studio` automatisch dein Theme statt `themes/demo/`.
+
+---
+
+## Architektur & Lizenz
 
 | Pfad | Inhalt | Im Git? |
 |---|---|---|
-| `editorial/render.sh` | Per-Scene Render-, Cache- & Assemble-CLI | Ja (MIT) |
-| `editorial/engine/Core.swift` | Theme-gesteuerte CoreGraphics-Engine | Ja (MIT) |
-| `editorial/engine/main.swift` | Frame-Renderer, Übergänge, SFX-Mixer | Ja (MIT) |
-| `editorial/engine/qa_gate.py` | Code- & Media-Gates (Sync, Stillstand, LUFS) | Ja (MIT) |
-| `scripts/` | Audio-Schnitt, Mastering, De-Plosiv, Whisper, SFX/Musik-Generatoren | Ja (MIT) |
+| `studio` & `setup.sh` | Schnellstarter & 1-Befehl-Einrichtung | Ja (MIT) |
+| `.agents/skills/aionardo-studio/` | Agenten-Skill für Claude Code, Codex & Antigravity | Ja (MIT) |
+| `editorial/` | Theme-gesteuerte Swift/CoreGraphics-Engine & QA-Gate | Ja (MIT) |
+| `scripts/` | Audio-Schnitt, Mastering, Whisper-Transkript, SFX/Musik-Generatoren | Ja (MIT) |
 | `themes/demo/` & `examples/demo/` | Neutrales Open-Source-Demo-Theme & Beispielprojekt | Ja (MIT) |
-| `brand/` *(außer `*.template.*` & `README.md`)* | Dein Theme, Charakter, Posen, Prompts, SFX, Musik, Outro | **Nein (`.gitignore`)** |
+| `brand/` *(außer `*.template.*` & `README.md`)* | Dein Theme, Charakter, Posen, Banner, SFX, Musik, Outro | **Nein (`.gitignore`)** |
 | `regeln/`, `redaktion/`, `jobs/`, `.env` | Persönliche Regeln, Redaktion, Aufnahmen, Videos, Keys | **Nein (`.gitignore`)** |
 
----
-
-## Lizenz
-
-- Code, Engine, Skripte und Demo-Templates: **MIT License** ([LICENSE](LICENSE))
-- Marke **AIonardo**, Charakter-Assets, eigener visueller Stil & Videos: **All Rights Reserved** ([BRAND_NOTICE.md](BRAND_NOTICE.md))
+- Code, Engine, Skripte & Demo: **MIT License** ([LICENSE](LICENSE))
+- Eigene Marke, Charakter-Assets, visueller Stil & Videos: **All Rights Reserved** ([BRAND_NOTICE.md](BRAND_NOTICE.md))

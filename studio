@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# =========================================================================
+# AIonardo Studio — Einfacher Schnellstarter (CLI + interaktives Menü)
+# =========================================================================
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+find_py() {
+  for cand in "$ROOT/.venv/bin/python3" "$(command -v python3 || true)" "/opt/homebrew/bin/python3" "/usr/local/bin/python3" "/usr/bin/python3"; do
+    if [[ -n "$cand" && -x "$cand" ]] && "$cand" -c "import numpy, PIL" >/dev/null 2>&1; then
+      echo "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PY="$(find_py || true)"
+[[ -n "$PY" ]] && export EDITORIAL_PY="$PY"
+
+usage() {
+  cat <<'EOF'
+AIonardo Studio — Befehle
+
+  ./studio setup                  Alles einmal einrichten & testen
+  ./studio doctor                 System-, Python- & Brand-Check
+  ./studio demo [--open]          Demo-Video rendern (optional öffnen)
+  ./studio neu <name> [--short]   Neues Video-Projekt anlegen (16:9 oder 9:16)
+  ./studio audio <datei> <job>    Rohaufnahme säubern, Pausen kürzen & mastern
+  ./studio vorschau <job> [idx]   Eine Szene (Standard: 0) rendern & Vorschaubild zeigen
+  ./studio bauen <job>            Komplettes Video zusammenbauen + Qualitäts-Check
+
+Ohne Argument startet ./studio ein einfaches Auswahlmenü.
+EOF
+}
+
+run_menu() {
+  echo "=== AIonardo Studio ==="
+  echo "  1) Einrichten & testen (setup)"
+  echo "  2) System prüfen (doctor)"
+  echo "  3) Demo rendern & ansehen"
+  echo "  4) Neues Video-Projekt anlegen"
+  echo "  5) Vorhandenes Video bauen"
+  echo "  6) Hilfe anzeigen"
+  printf "\nAuswahl [1-6]: "
+  read -r choice
+  case "$choice" in
+    1) exec bash "$ROOT/setup.sh" ;;
+    2) exec "$0" doctor ;;
+    3) exec "$0" demo --open ;;
+    4)
+      printf "Name des Videos (z. B. erstes-video): "
+      read -r jname
+      exec "$0" neu "$jname"
+      ;;
+    5)
+      printf "Job-Name (z. B. erstes-video): "
+      read -r jname
+      exec "$0" bauen "$jname"
+      ;;
+    *) usage ;;
+  esac
+}
+
+CMD="${1:-}"
+if [[ -z "$CMD" ]]; then
+  if [[ -t 0 ]]; then run_menu; else usage; fi
+  exit 0
+fi
+shift || true
+
+case "$CMD" in
+  setup)
+    exec bash "$ROOT/setup.sh" "$@"
+    ;;
+  doctor|check)
+    bash "$ROOT/setup.sh" --check
+    ;;
+  demo)
+    OPEN_IT=0
+    [[ "${1:-}" == "--open" ]] && OPEN_IT=1
+    EDITORIAL_THEME="$ROOT/themes/demo/theme.json" bash "$ROOT/editorial/render.sh" demo assemble --force
+    OUT="$ROOT/examples/demo/outputs/final.mp4"
+    echo "Demo fertig: $OUT"
+    if [[ "$OPEN_IT" -eq 1 && -f "$OUT" ]]; then open "$OUT"; fi
+    ;;
+  neu|new)
+    NAME="${1:?Bitte Namen angeben: ./studio neu <name>}"
+    if [[ "${2:-}" == "--short" ]]; then
+      bash "$ROOT/editorial/render.sh" new-short "$NAME"
+    else
+      bash "$ROOT/editorial/render.sh" new "$NAME"
+    fi
+    echo ""
+    echo "Nächste Schritte:"
+    echo "  1) Audio schneiden (falls vorhanden): ./studio audio aufnahme.wav $NAME"
+    echo "  2) Szene testen:                      ./studio vorschau $NAME 0"
+    echo "  3) Video fertig bauen:                ./studio bauen $NAME"
+    ;;
+  audio)
+    FILE="${1:?Nutzung: ./studio audio <aufnahme.wav|m4a> <job>}"
+    JOB="${2:?Nutzung: ./studio audio <aufnahme.wav|m4a> <job>}"
+    [[ -n "${PY:-}" ]] || { echo "Bitte zuerst './studio setup' ausführen."; exit 1; }
+    "$PY" "$ROOT/scripts/audio_schnitt.py" "$FILE" --job "$JOB"
+    ;;
+  vorschau|preview|scene)
+    JOB="${1:?Nutzung: ./studio vorschau <job> [szene_idx]}"
+    IDX="${2:-0}"
+    bash "$ROOT/editorial/render.sh" "$JOB" scene "$IDX"
+    ;;
+  bauen|build|assemble)
+    JOB="${1:?Nutzung: ./studio bauen <job>}"
+    shift || true
+    bash "$ROOT/editorial/render.sh" "$JOB" assemble "$@"
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  *)
+    echo "Unbekannter Befehl: $CMD"
+    usage
+    exit 1
+    ;;
+esac

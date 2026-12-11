@@ -22,8 +22,18 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$ROOT")"
 FFMPEG="${EDITORIAL_FFMPEG:-$(command -v ffmpeg || echo /opt/homebrew/bin/ffmpeg)}"
 FFPROBE="${EDITORIAL_FFPROBE:-$(command -v ffprobe || echo /opt/homebrew/bin/ffprobe)}"
-PY="${EDITORIAL_PY:-/opt/homebrew/bin/python3}"
+PY="${EDITORIAL_PY:-}"
+if [[ -z "$PY" ]]; then
+  for cand in "$PROJECT_ROOT/.venv/bin/python3" "$(command -v python3 || true)" "/opt/homebrew/bin/python3" "/usr/local/bin/python3" "/usr/bin/python3"; do
+    if [[ -n "$cand" && -x "$cand" ]] && "$cand" -c "import numpy, PIL" >/dev/null 2>&1; then
+      PY="$cand"
+      break
+    fi
+  done
+fi
+[[ -n "${PY:-}" && -x "$PY" ]] || PY="/opt/homebrew/bin/python3"
 [[ -x "$PY" ]] || PY="python3"
+export EDITORIAL_PY="$PY"
 
 SWIFTC="$(command -v swiftc || true)"
 [[ -x "${SWIFTC:-}" ]] || SWIFTC="/Library/Developer/CommandLineTools/usr/bin/swiftc"
