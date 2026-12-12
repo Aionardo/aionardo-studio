@@ -663,6 +663,26 @@ func renderJobChapter(_ ctx: CGContext, idx: Int, localT: Double, chDur: Double,
     open(os.path.join(jdir, "timeline.swift"), "w", encoding="utf-8").write(tl_code)
 
 
+def render_storyboard_previews(jdir, job_name, fmt, chapters, env, only_idx=None):
+    write_scenes_from_chapters(jdir, job_name, fmt, chapters)
+    cache_dir = os.path.join(jdir, "cache")
+    os.makedirs(cache_dir, exist_ok=True)
+    render_sh = os.path.join(ROOT, "editorial/render.sh")
+    targets = [c for c in chapters if only_idx is None or int(c.get("idx", -1)) == int(only_idx)]
+    for ch in targets:
+        i = int(ch.get("idx", 0))
+        st = float(ch.get("start", 0.0))
+        en = float(ch.get("end", st + 3.0))
+        t_sample = round(min(max(st + 0.3, en - 0.12), st + 1.85), 2)
+        out_png = os.path.join(cache_dir, f"sb_{i:02d}.png")
+        subprocess.run(
+            ["bash", render_sh, job_name, "frame", f"{t_sample:.2f}", out_png],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+        )
+
+
 def generate_auto_scenes(jdir, job_name, fmt):
     chapters = build_chapters_for_job(jdir, job_name)
     write_scenes_from_chapters(jdir, job_name, fmt, chapters)
@@ -749,8 +769,9 @@ def start_analyze_audio(job_name, fmt, raw_audio_path):
             jdir = prepare_job_dir(job_name, fmt, env)
             set_task("Stimme wird gesäubert & transkribiert…", 50)
             clean_and_transcribe(job_name, raw_audio_path, py, env)
-            set_task("Szenen & passende Avatar-Haltungen werden bestimmt…", 85)
+            set_task("Szenen & gecodete Grafik-Vorschauen werden gerendert…", 85)
             chapters = build_chapters_for_job(jdir, job_name)
+            render_storyboard_previews(jdir, job_name, fmt, chapters, env)
             with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
                 json.dump(chapters, f, indent=2, ensure_ascii=False)
             with TASK_LOCK:
@@ -976,6 +997,11 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(jdir, "outputs/final.mp4"))
             if kind == "audio":
                 return self.send_file(os.path.join(jdir, "audio.m4a"))
+            if kind == "sb":
+                idx_s = qs.get("idx", ["0"])[0]
+                if not idx_s.isdigit():
+                    return self.send_error(400)
+                return self.send_file(os.path.join(jdir, "cache", f"sb_{int(idx_s):02d}.png"))
         if p == "/media/pose":
             raw_f = os.path.basename(qs.get("file", [""])[0])
             stem = raw_f[:-4] if raw_f.endswith(".png") else raw_f
@@ -1092,6 +1118,20 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             raster_copy = os.path.join(ROOT, "brand/posen", f"{raw_pose}_raster.png")
             if os.path.isfile(raster_copy):
                 os.remove(raster_copy)
+            with TASK_LOCK:
+                cur_job = CURRENT_TASK.get("job") or ""
+                cur_fmt = CURRENT_TASK.get("format") or "16:9"
+                cur_sb = list(CURRENT_TASK.get("storyboard") or [])
+            if cur_job and cur_sb and SAFE_NAME_RE.match(cur_job):
+                jdir = os.path.join(ROOT, "jobs", cur_job)
+                if os.path.isdir(jdir):
+                    env = build_env()
+                    for ch in cur_sb:
+                        if ch.get("pose") == raw_pose:
+                            ch["hasPose"] = True
+                            render_storyboard_previews(jdir, cur_job, cur_fmt, cur_sb, env, only_idx=ch.get("idx"))
+                    with TASK_LOCK:
+                        CURRENT_TASK["storyboard"] = cur_sb
             return self.send_json({"ok": True, "pose": raw_pose, "detectedAccent": detected, "status": get_system_status()})
 
         if p == "/api/delete-pose":
@@ -1202,6 +1242,26 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "message": err}, 400)
             ok, msg = start_analyze_audio(job, fmt, dst)
             return self.send_json({"ok": ok, "job": job, "message": msg}, 200 if ok else 409)
+
+        if p == "/api/refresh-scene":
+            data = self.read_json_body()
+            job = (data.get("job") or "").strip()
+            fmt = data.get("format") or "16:9"
+            idx = data.get("idx")
+            chapters = data.get("chapters") or []
+            if not SAFE_NAME_RE.match(job) or not chapters:
+                return self.send_json({"ok": False, "message": "Ungültige Szenen-Daten."}, 400)
+            jdir = os.path.join(ROOT, "jobs", job)
+            if not os.path.isdir(jdir):
+                return self.send_json({"ok": False, "message": "Projekt nicht gefunden."}, 404)
+            env = build_env()
+            prepare_job_dir(job, fmt, env)
+            render_storyboard_previews(jdir, job, fmt, chapters, env, only_idx=idx)
+            with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
+                json.dump(chapters, f, indent=2, ensure_ascii=False)
+            with TASK_LOCK:
+                CURRENT_TASK["storyboard"] = chapters
+            return self.send_json({"ok": True, "idx": idx})
 
         if p == "/api/build-video":
             data = self.read_json_body()

@@ -137,14 +137,18 @@
       border: 1px solid var(--border); background: var(--surface); transition: border-color 0.15s;
     }
     .sb-card.missing { border-style: dashed; border-color: var(--warn); }
-    .sb-avatar {
-      flex: 0 0 108px; min-height: 128px; border-radius: 11px; background: var(--bg);
+    .sb-visual {
+      flex: 0 0 228px; border-radius: 11px; background: var(--bg);
       border: 1px solid var(--border); display: flex; flex-direction: column;
-      align-items: center; justify-content: center; padding: 8px; text-align: center; gap: 6px;
+      align-items: center; justify-content: center; overflow: hidden; position: relative;
     }
-    .sb-avatar.drag { border-color: var(--accent); border-style: dashed; }
-    .sb-avatar img { max-width: 92px; max-height: 114px; object-fit: contain; display: block; }
-    .sb-miss-tag { font-size: 11px; font-weight: 700; color: var(--warn); }
+    .sb-visual.short { flex: 0 0 116px; }
+    .sb-visual.drag { border-color: var(--accent); border-style: dashed; }
+    .sb-scene-img { width: 100%; height: auto; display: block; object-fit: cover; }
+    .sb-miss-banner {
+      width: 100%; padding: 5px 8px; background: #FFF2E4; color: var(--warn);
+      font-size: 11px; font-weight: 700; text-align: center; border-top: 1px solid var(--border);
+    }
 
     .sb-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
     .sb-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -507,6 +511,7 @@
     let EDIT_PRESET = 'alabaster';
     let ACTIVE_POSE_TARGET = 'standard';
     let HF_TARGET_POSE = '';
+    let SB_VER = Date.now();
     let ACTIVE_RESULT_JOB = '';
     let POLL = null;
 
@@ -790,14 +795,9 @@
         card.className = 'sb-card' + (hasImg ? '' : ' missing');
 
         const av = document.createElement('div');
-        av.className = 'sb-avatar';
-        if (hasImg) {
-          av.innerHTML = `<img src="/media/pose?file=${encodeURIComponent(ch.pose)}&t=${Date.now()}" alt="${ch.pose}" />`;
-        } else {
-          av.innerHTML = `
-            <div class="sb-miss-tag">Fehlt noch</div>
-            <div style="font-size:12px;color:var(--muted);">${poseDisplayName(ch.pose)}</div>`;
-        }
+        av.className = 'sb-visual' + (FORMAT === '9:16' ? ' short' : '');
+        av.innerHTML = `<img id="sbImg_${idx}" class="sb-scene-img" src="/media/job?job=${encodeURIComponent(ACTIVE_JOB)}&kind=sb&idx=${idx}&t=${SB_VER}" alt="Szene ${idx + 1}" onerror="this.src='/media/pose?file=${encodeURIComponent(hasImg ? ch.pose : 'standard')}&t=${SB_VER}'" />`
+          + (hasImg ? '' : `<div class="sb-miss-banner">Pose fehlt: ${poseDisplayName(ch.pose)}</div>`);
         bindDrop(av, file => uploadPoseFile(ch.pose, file));
 
         const body = document.createElement('div');
@@ -819,7 +819,10 @@
           if (v.id === ch.visualType) op.selected = true;
           vSel.appendChild(op);
         });
-        vSel.onchange = () => { STORYBOARD[idx].visualType = vSel.value; };
+        vSel.onchange = () => {
+          STORYBOARD[idx].visualType = vSel.value;
+          refreshScenePreview(idx);
+        };
 
         const sel = document.createElement('select');
         sel.className = 'sb-pose-select';
@@ -833,6 +836,7 @@
         sel.onchange = () => {
           STORYBOARD[idx].pose = sel.value;
           renderStoryboard();
+          refreshScenePreview(idx);
         };
 
         const ctrls = document.createElement('div');
@@ -846,7 +850,10 @@
         const ta = document.createElement('textarea');
         ta.className = 'sb-text';
         ta.value = ch.text || '';
-        ta.onchange = () => { STORYBOARD[idx].text = ta.value; };
+        ta.onchange = () => {
+          STORYBOARD[idx].text = ta.value;
+          refreshScenePreview(idx);
+        };
 
         const actions = document.createElement('div');
         actions.className = 'sb-actions';
@@ -884,6 +891,20 @@
         card.appendChild(body);
         list.appendChild(card);
       });
+    }
+
+    async function refreshScenePreview(idx) {
+      if (!ACTIVE_JOB || !STORYBOARD.length) return;
+      const res = await fetch('/api/refresh-scene', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: ACTIVE_JOB, format: FORMAT, idx, chapters: STORYBOARD }),
+      });
+      if (res.ok) {
+        SB_VER = Date.now();
+        const img = document.getElementById(`sbImg_${idx}`);
+        if (img) img.src = `/media/job?job=${encodeURIComponent(ACTIVE_JOB)}&kind=sb&idx=${idx}&t=${SB_VER}`;
+      }
     }
 
     async function analyzeAudioFile(file) {
@@ -984,6 +1005,7 @@
             ACTIVE_JOB = task.job;
             document.getElementById('jobName').value = task.job;
           }
+          SB_VER = Date.now();
           STORYBOARD = (task.storyboard || []).map(c => ({ ...c }));
           renderStoryboard();
         } else if (task.status === 'ok') {
