@@ -68,6 +68,16 @@ run_menu() {
 }
 
 start_app() {
+  if [[ -z "${PY:-}" ]]; then
+    local base_py
+    base_py="$(command -v python3 || command -v python || echo /opt/homebrew/bin/python3)"
+    if [[ -x "$base_py" ]]; then
+      echo "Erster Start: Richte Studio-Pakete automatisch ein..."
+      "$base_py" "$ROOT/setup.py" --no-demo
+      PY="$(find_py || true)"
+      [[ -n "$PY" ]] && export EDITORIAL_PY="$PY"
+    fi
+  fi
   pkill -f "$ROOT/app/server.py" >/dev/null 2>&1 || true
   sleep 0.2
   local py_run="${PY:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
