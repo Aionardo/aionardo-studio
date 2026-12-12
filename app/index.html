@@ -404,17 +404,106 @@
     </div>
   </div>
 
-  <!-- API-Key-Fenster (nur lokal & privat gespeichert) -->
+  <!-- API-Key-Fenster mit bildlicher Schritt-für-Schritt-Anleitung (nur lokal & privat gespeichert) -->
   <div id="keysModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeKeysModal()">
-    <div class="modal-card" style="max-width:500px;">
+    <div class="modal-card">
       <div class="modal-head">
-        <h2>API-Schlüssel (nur lokal)</h2>
+        <div>
+          <h2>API-Schlüssel einrichten (nur lokal)</h2>
+          <div style="font-size:13px;color:var(--muted);margin-top:3px;">Wird nur privat auf deinem Mac gespeichert (<code>brand/ai_keys.json</code>) und nie hochgeladen.</div>
+        </div>
         <button class="sec-btn" type="button" onclick="closeKeysModal()">Schließen</button>
       </div>
-      <p class="card-lead" style="margin-bottom:14px;">Schlüssel werden ausschließlich lokal in <code>brand/ai_keys.json</code> gespeichert und nie auf GitHub hochgeladen.</p>
-      <label class="field-label" for="geminiKeyInput" style="margin-top:0;">Google Gemini API Key (für Gemini Neon)</label>
+
+      <div class="seg" style="margin-bottom:14px;">
+        <button id="keyTabGemini" class="active" type="button" onclick="switchKeyTab('gemini')">1. Google Gemini Neon</button>
+        <button id="keyTabClaude" type="button" onclick="switchKeyTab('claude')">2. Claude Opus 5.5</button>
+      </div>
+
+      <!-- Anleitung Google Gemini -->
+      <div id="keyGuideGemini" class="step-box" style="margin-bottom:14px;">
+        <div class="step-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="step-title">So holst du dir deinen Google Gemini API-Key</div>
+            <a class="accent-sm-btn" style="text-decoration:none;" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio öffnen ↗</a>
+          </div>
+          <ol class="hf-mini-steps">
+            <li>Link öffnen und mit deinem Google-Konto anmelden → links auf <strong>„API keys“</strong></li>
+            <li>Oben rechts auf <strong>„Create API key“</strong> klicken und Projekt bestätigen</li>
+            <li>Schlüssel (<code>AIza…</code>) über das Kopier-Symbol kopieren</li>
+            <li>Schlüssel unten ins Feld einfügen &amp; speichern</li>
+          </ol>
+          <svg class="hf-guide-svg" viewBox="0 0 600 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Anleitung Google AI Studio: 1 API keys, 2 Create API key, 3 Kopieren, 4 Unten einfügen">
+            <rect x="4" y="4" width="592" height="177" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+            <line x1="150" y1="4" x2="150" y2="181" stroke="var(--border)" stroke-width="1" />
+            <text x="18" y="30" font-size="12" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">aistudio.google.com</text>
+            <rect x="14" y="54" width="122" height="30" rx="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8" />
+            <text x="30" y="73" font-size="11.5" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">API keys</text>
+            <circle cx="16" cy="54" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+            <text x="16" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">1</text>
+
+            <text x="168" y="34" font-size="13" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">API Keys</text>
+            <rect x="424" y="16" width="152" height="30" rx="7" fill="var(--accent)" />
+            <text x="500" y="35" text-anchor="middle" font-size="12" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">+ Create API key</text>
+            <circle cx="424" cy="18" r="10" fill="var(--ink)" stroke="#FFF" stroke-width="1.5" />
+            <text x="424" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">2</text>
+
+            <rect x="166" y="74" width="410" height="44" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="1.2" />
+            <text x="182" y="100" font-size="12" font-family="Menlo,monospace" fill="var(--ink)">AIzaSy••••••••••••••••</text>
+            <rect x="488" y="83" width="76" height="26" rx="6" fill="var(--card)" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="526" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">Kopieren</text>
+            <circle cx="488" cy="83" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+            <text x="488" y="87" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">3</text>
+
+            <rect x="166" y="136" width="410" height="30" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="4 3" />
+            <text x="371" y="155" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)" font-family="-apple-system,sans-serif">4. Kopierten Key unten ins Gemini-Feld einfügen</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Anleitung Anthropic Claude -->
+      <div id="keyGuideClaude" class="step-box hidden" style="margin-bottom:14px;">
+        <div class="step-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="step-title">So holst du dir deinen Claude Opus 5.5 API-Key</div>
+            <a class="accent-sm-btn" style="text-decoration:none;" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic Console öffnen ↗</a>
+          </div>
+          <ol class="hf-mini-steps">
+            <li>Anmelden → links auf <strong>Settings → „API Keys“</strong> klicken</li>
+            <li>Oben rechts auf <strong>„Create key“</strong> klicken</li>
+            <li>Namen (z. B. <em>AIonardo</em>) vergeben, bestätigen &amp; Key (<code>sk-ant-…</code>) sofort kopieren</li>
+            <li>Unten ins Claude-Feld einfügen &amp; speichern <em>(Key wird dort nur 1× angezeigt)</em></li>
+          </ol>
+          <svg class="hf-guide-svg" viewBox="0 0 600 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Anleitung Anthropic Console: 1 Settings API Keys, 2 Create key, 3 Name und Kopieren, 4 Unten einfügen">
+            <rect x="4" y="4" width="592" height="177" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+            <line x1="154" y1="4" x2="154" y2="181" stroke="var(--border)" stroke-width="1" />
+            <text x="18" y="28" font-size="11.5" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">console.anthropic</text>
+            <text x="18" y="45" font-size="11" fill="var(--muted)" font-family="-apple-system,sans-serif">Settings</text>
+            <rect x="14" y="54" width="126" height="30" rx="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8" />
+            <text x="28" y="73" font-size="11.5" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">API Keys</text>
+            <circle cx="16" cy="54" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+            <text x="16" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">1</text>
+
+            <rect x="442" y="16" width="134" height="30" rx="7" fill="var(--accent)" />
+            <text x="509" y="35" text-anchor="middle" font-size="12" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">+ Create key</text>
+            <circle cx="442" cy="18" r="10" fill="var(--ink)" stroke="#FFF" stroke-width="1.5" />
+            <text x="442" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">2</text>
+
+            <rect x="168" y="64" width="408" height="54" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4" />
+            <text x="184" y="86" font-size="11" fill="var(--muted)" font-family="-apple-system,sans-serif">Name z. B. „AIonardo“ → Create:</text>
+            <text x="184" y="105" font-size="12" font-family="Menlo,monospace" fill="var(--ink)">sk-ant-api03-••••••••  [Kopieren]</text>
+            <circle cx="168" cy="66" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+            <text x="168" y="70" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">3</text>
+
+            <rect x="168" y="136" width="408" height="30" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="4 3" />
+            <text x="372" y="155" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--muted)" font-family="-apple-system,sans-serif">4. Key sofort kopieren &amp; unten ins Claude-Feld einfügen</text>
+          </svg>
+        </div>
+      </div>
+
+      <label class="field-label" for="geminiKeyInput" style="margin-top:0;">Google Gemini API Key (für Gemini Neon) <span id="gemSavedTag" class="badge-ok hidden">✓ Gespeichert</span></label>
       <input id="geminiKeyInput" type="password" placeholder="AIza…" style="width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink);" />
-      <label class="field-label" for="anthropicKeyInput">Anthropic API Key (für Claude Opus 5.5)</label>
+      <label class="field-label" for="anthropicKeyInput">Anthropic API Key (für Claude Opus 5.5) <span id="claSavedTag" class="badge-ok hidden">✓ Gespeichert</span></label>
       <input id="anthropicKeyInput" type="password" placeholder="sk-ant-…" style="width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink);" />
       <button class="main-btn" type="button" onclick="saveApiKeys()">Schlüssel lokal speichern</button>
     </div>
@@ -1437,7 +1526,18 @@
       renderRulesList();
     }
 
+    function switchKeyTab(tab) {
+      document.getElementById('keyTabGemini').classList.toggle('active', tab === 'gemini');
+      document.getElementById('keyTabClaude').classList.toggle('active', tab === 'claude');
+      document.getElementById('keyGuideGemini').classList.toggle('hidden', tab !== 'gemini');
+      document.getElementById('keyGuideClaude').classList.toggle('hidden', tab !== 'claude');
+    }
+
     function openKeysModal() {
+      const ai = (STATE && STATE.status && STATE.status.ai) || {};
+      document.getElementById('gemSavedTag').classList.toggle('hidden', !ai.geminiConfigured);
+      document.getElementById('claSavedTag').classList.toggle('hidden', !ai.anthropicConfigured);
+      switchKeyTab(AI_MODEL.includes('claude') ? 'claude' : 'gemini');
       document.getElementById('keysModal').classList.remove('hidden');
     }
 
