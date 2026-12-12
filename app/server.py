@@ -26,8 +26,11 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if os.path.join(ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import ai_studio
+import platform_tools
 import scene_planner
 PORT = int(os.environ.get("STUDIO_PORT", "4755"))
+PIPELINE_PY = os.path.join(ROOT, "editorial", "engine", "pipeline.py")
+SESSION_FILE = os.path.join(ROOT, "jobs", ".studio_session.json")
 SAFE_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 SAFE_POSE_RE = re.compile(r"^[a-z0-9_]{1,32}$")
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -127,40 +130,19 @@ CURRENT_TASK = {
 
 
 def find_python():
-    cands = [
-        os.path.join(ROOT, ".venv/bin/python3"),
-        "/opt/homebrew/bin/python3",
-        "/usr/local/bin/python3",
-        shutil.which("python3") or "",
-        sys.executable,
-    ]
-    existing = [c for c in dict.fromkeys(cands) if c and os.path.isfile(c) and os.access(c, os.X_OK)]
-    for cand in existing:
-        if subprocess.run([cand, "-c", "import numpy, PIL, scipy"], capture_output=True).returncode == 0:
-            return cand
-    return existing[0] if existing else sys.executable
+    return platform_tools.find_python(ROOT)
 
 
 def find_swiftc():
-    c = shutil.which("swiftc")
-    if c:
-        return c
-    p = "/Library/Developer/CommandLineTools/usr/bin/swiftc"
-    return p if os.path.isfile(p) and os.access(p, os.X_OK) else None
+    return platform_tools.find_swiftc()
 
 
 def find_ffmpeg():
-    for c in [shutil.which("ffmpeg") or "", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"]:
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
-            return c
-    return None
+    return platform_tools.find_ffmpeg()
 
 
 def find_ffprobe():
-    for c in [shutil.which("ffprobe") or "", "/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe"]:
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
-            return c
-    return None
+    return platform_tools.find_ffprobe()
 
 
 def active_theme_path():
@@ -323,7 +305,9 @@ def probe_draw_things():
 def get_system_status():
     py = find_python()
     has_pkgs = subprocess.run([py, "-c", "import numpy, PIL, scipy"], capture_output=True).returncode == 0
-    has_whisper = subprocess.run([py, "-c", "import mlx_whisper"], capture_output=True).returncode == 0
+    whisper_backend = platform_tools.find_whisper_backend(py)
+    has_whisper = bool(whisper_backend)
+    has_ffmpeg = bool(find_ffmpeg())
     theme = load_theme()
     poses_rel = theme.get("character", {}).get("posesDir", "")
     poses = list_active_poses(theme)
@@ -333,8 +317,11 @@ def get_system_status():
         and len(poses) > 0
     )
     return {
-        "ready": bool(find_swiftc() and find_ffmpeg() and has_pkgs),
+        "ready": bool(has_ffmpeg and has_pkgs),
+        "engine": "swift" if (find_swiftc() and os.environ.get("EDITORIAL_ENGINE", "").lower() != "python") else "python",
+        "platform": "windows" if platform_tools.is_windows() else ("macos" if platform_tools.is_macos() else "linux"),
         "whisper": has_whisper,
+        "whisperBackend": whisper_backend or "none",
         "hasBrand": has_brand,
         "drawThings": probe_draw_things(),
         "higgsfieldCli": bool(find_higgsfield()),
@@ -367,9 +354,9 @@ def ensure_python_ready():
     py = find_python()
     if subprocess.run([py, "-c", "import numpy, PIL, scipy"], capture_output=True).returncode == 0:
         return py
-    setup_sh = os.path.join(ROOT, "setup.sh")
-    if os.path.isfile(setup_sh):
-        subprocess.run(["bash", setup_sh, "--no-demo"], cwd=ROOT, env=build_env(), capture_output=True)
+    setup_py = os.path.join(ROOT, "setup.py")
+    if os.path.isfile(setup_py):
+        subprocess.run([sys.executable, setup_py, "--no-demo"], cwd=ROOT, env=build_env(), capture_output=True)
     return find_python()
 
 
@@ -473,27 +460,127 @@ def write_brand_theme(brand_name, preset_id="alabaster", accent_hex=None):
     return data
 
 
+def load_session():
+    if os.path.isfile(SESSION_FILE):
+        try:
+            d = json.load(open(SESSION_FILE, encoding="utf-8"))
+            if isinstance(d, dict):
+                return {"activeJob": str(d.get("activeJob") or ""), "model": str(d.get("model") or "gemini-4-neon"), "_explicit": True}
+        except Exception:
+            pass
+    return {"activeJob": None, "model": "gemini-4-neon", "_explicit": False}
+
+
+def save_session(active_job=None, model=None):
+    cur = load_session()
+    out = {
+        "activeJob": ("" if cur["activeJob"] is None else cur["activeJob"]) if active_job is None else str(active_job),
+        "model": cur["model"] if model is None else str(model),
+    }
+    os.makedirs(os.path.dirname(SESSION_FILE), exist_ok=True)
+    with open(SESSION_FILE, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2, ensure_ascii=False)
+    return out
+
+
+def load_job_meta(jdir):
+    mp = os.path.join(jdir, "studio_meta.json")
+    if os.path.isfile(mp):
+        try:
+            d = json.load(open(mp, encoding="utf-8"))
+            if isinstance(d, dict):
+                return d
+        except Exception:
+            pass
+    return {}
+
+
+def save_job_meta(jdir, **updates):
+    meta = load_job_meta(jdir)
+    for k, v in updates.items():
+        if v is not None:
+            meta[k] = v
+    os.makedirs(jdir, exist_ok=True)
+    with open(os.path.join(jdir, "studio_meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, indent=2, ensure_ascii=False)
+    return meta
+
+
+def append_job_chat(jdir, role, text, saved_rules=None, updated_count=0):
+    meta = load_job_meta(jdir)
+    chat = list(meta.get("chat") or [])
+    chat.append({
+        "role": role,
+        "text": str(text),
+        "savedRules": list(saved_rules or []),
+        "updatedCount": int(updated_count or 0),
+    })
+    meta["chat"] = chat[-60:]
+    return save_job_meta(jdir, **meta)
+
+
 def list_finished_jobs():
     items = []
     jobs_root = os.path.join(ROOT, "jobs")
     if os.path.isdir(jobs_root):
         for name in sorted(os.listdir(jobs_root), key=lambda n: os.path.getmtime(os.path.join(jobs_root, n)), reverse=True):
+            if name.startswith("."):
+                continue
             p = os.path.join(jobs_root, name)
             if not os.path.isdir(p) or not SAFE_NAME_RE.match(name):
                 continue
-            final_p = os.path.join(p, "outputs/final.mp4")
-            if os.path.isfile(final_p):
+            has_final = os.path.isfile(os.path.join(p, "outputs", "final.mp4"))
+            has_sb = os.path.isfile(os.path.join(p, "storyboard.json"))
+            has_aud = os.path.isfile(os.path.join(p, "audio.m4a"))
+            if has_final or has_sb or has_aud:
                 items.append({
                     "name": name,
-                    "hasAudio": os.path.isfile(os.path.join(p, "audio.m4a")),
-                    "hasFinal": True,
+                    "hasAudio": has_aud,
+                    "hasStoryboard": has_sb,
+                    "hasFinal": has_final,
+                    "format": "9:16" if os.path.isfile(os.path.join(p, "format.env")) else "16:9",
                 })
     return items[:12]
 
 
+def get_job_payload(job_name):
+    if not job_name or not SAFE_NAME_RE.match(job_name):
+        return None
+    jdir = os.path.join(ROOT, "jobs", job_name)
+    if not os.path.isdir(jdir):
+        return None
+    meta = load_job_meta(jdir)
+    sb_path = os.path.join(jdir, "storyboard.json")
+    chapters = []
+    if os.path.isfile(sb_path):
+        try:
+            chapters = json.load(open(sb_path, encoding="utf-8"))
+        except Exception:
+            chapters = []
+    fmt = meta.get("format") or ("9:16" if os.path.isfile(os.path.join(jdir, "format.env")) else "16:9")
+    audio_name = meta.get("audioFilename") or ""
+    if not audio_name:
+        raw_dir = os.path.join(jdir, "raw")
+        if os.path.isdir(raw_dir):
+            raws = [f for f in os.listdir(raw_dir) if not f.startswith(".")]
+            if raws:
+                audio_name = raws[0]
+        elif os.path.isfile(os.path.join(jdir, "audio.m4a")):
+            audio_name = f"{job_name}.m4a"
+    return {
+        "job": job_name,
+        "format": fmt,
+        "audioName": audio_name,
+        "hasFinal": os.path.isfile(os.path.join(jdir, "outputs", "final.mp4")),
+        "chapters": chapters,
+        "chat": list(meta.get("chat") or []),
+    }
+
+
 def swift_str(s):
     return (
-        s.replace("\\", "\\\\")
+        str(s)
+        .replace("\\", "\\\\")
         .replace('"', '\\"')
         .replace("\n", " ")
         .replace("\r", " ")
@@ -502,14 +589,7 @@ def swift_str(s):
 
 
 def probe_duration(path):
-    ffprobe = find_ffprobe()
-    if not ffprobe or not os.path.isfile(path):
-        return 8.0
-    out = subprocess.check_output(
-        [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-        text=True,
-    ).strip()
-    return max(2.0, float(out)) if out else 8.0
+    return platform_tools.probe_duration(path, find_ffprobe(), find_ffmpeg()) or 8.0
 
 
 def parse_srt_segments(srt_path, total_dur):
@@ -607,6 +687,17 @@ def build_chapters_for_job(jdir, job_name):
     return chapters
 
 
+def _write_if_changed(path, text):
+    if os.path.isfile(path):
+        try:
+            if open(path, encoding="utf-8").read() == text:
+                return
+        except Exception:
+            pass
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
     pretty_name = job_name.replace("-", " ").replace("_", " ").strip().title()
     scenes_dir = os.path.join(jdir, "scenes")
@@ -629,6 +720,7 @@ def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
     cxs = [360, 385] if is_short else [1035, 995]
     total = len(chapters)
 
+    specs_list = []
     for i, ch in enumerate(chapters):
         st = float(ch.get("start", 0.0))
         en = float(ch.get("end", st + 5.0))
@@ -646,12 +738,18 @@ def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
         ch_h = heights[i % len(heights)]
         cx = cxs[i % len(cxs)]
 
+        ch_copy = dict(ch)
+        ch_copy["idx"] = i
+        ch_copy["_resolved_pose"] = pose
+        scene_code, scene_spec = scene_planner.build_scene_code_and_spec(pad, label, ch_copy, is_short, cx, ch_h)
+        specs_list.append(scene_spec)
         if f"Scene{pad}_Auto.swift" not in keep_custom:
-            ch_copy = dict(ch)
-            ch_copy["idx"] = i
-            ch_copy["_resolved_pose"] = pose
-            scene_code = scene_planner.generate_swift_scene(pad, label, ch_copy, is_short, cx, ch_h)
-            open(os.path.join(scenes_dir, f"Scene{pad}_Auto.swift"), "w", encoding="utf-8").write(scene_code)
+            _write_if_changed(os.path.join(scenes_dir, f"Scene{pad}_Auto.swift"), scene_code)
+
+    _write_if_changed(
+        os.path.join(scenes_dir, "scene_specs.json"),
+        json.dumps(specs_list, indent=2, ensure_ascii=False),
+    )
 
     tl_code = f"""import Foundation
 import CoreGraphics
@@ -670,23 +768,44 @@ func renderJobChapter(_ ctx: CGContext, idx: Int, localT: Double, chDur: Double,
     }}
 }}
 """
-    open(os.path.join(jdir, "timeline.swift"), "w", encoding="utf-8").write(tl_code)
+    _write_if_changed(os.path.join(jdir, "timeline.swift"), tl_code)
 
 
 def render_storyboard_previews(jdir, job_name, fmt, chapters, env, only_idx=None):
     write_scenes_from_chapters(jdir, job_name, fmt, chapters)
     cache_dir = os.path.join(jdir, "cache")
     os.makedirs(cache_dir, exist_ok=True)
-    render_sh = os.path.join(ROOT, "editorial/render.sh")
+    py = env.get("EDITORIAL_PY") or find_python()
     targets = [c for c in chapters if only_idx is None or int(c.get("idx", -1)) == int(only_idx)]
-    for ch in targets:
+    swift_targets = [c for c in targets if c.get("customSwift")]
+    fast_targets = [c for c in targets if not c.get("customSwift")]
+
+    if fast_targets:
+        batch = []
+        for ch in fast_targets:
+            i = int(ch.get("idx", 0))
+            st = float(ch.get("start", 0.0))
+            en = float(ch.get("end", st + 3.0))
+            t_sample = round(min(max(st + 0.3, en - 0.12), st + 1.85), 2)
+            batch.append({"sec": t_sample, "idx": i, "out": os.path.join(cache_dir, f"sb_{i:02d}.png")})
+        sys.path.insert(0, os.path.join(ROOT, "editorial", "engine"))
+        import pipeline as ed_pipe
+        job_env = ed_pipe.load_job_env(jdir)
+        subprocess.run(
+            [py, os.path.join(ROOT, "editorial", "engine", "py_renderer.py"), "--frames-batch", json.dumps(batch)],
+            cwd=ROOT,
+            env=job_env,
+            capture_output=True,
+        )
+
+    for ch in swift_targets:
         i = int(ch.get("idx", 0))
         st = float(ch.get("start", 0.0))
         en = float(ch.get("end", st + 3.0))
         t_sample = round(min(max(st + 0.3, en - 0.12), st + 1.85), 2)
         out_png = os.path.join(cache_dir, f"sb_{i:02d}.png")
         subprocess.run(
-            ["bash", render_sh, job_name, "frame", f"{t_sample:.2f}", out_png],
+            [py, PIPELINE_PY, job_name, "frame", f"{t_sample:.2f}", out_png],
             cwd=ROOT,
             env=env,
             capture_output=True,
@@ -718,40 +837,30 @@ def run_cmd(cmd, env):
 
 
 def build_env():
-    env = os.environ.copy()
-    cur = [p for p in env.get("PATH", "").split(":") if p]
-    for p in ["/usr/local/bin", "/opt/homebrew/bin"]:
-        if os.path.isdir(p) and p not in cur:
-            cur.insert(0, p)
-    for p in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]:
-        if p not in cur:
-            cur.append(p)
-    env["PATH"] = ":".join(cur)
-    env["EDITORIAL_PY"] = find_python()
-    return env
+    return platform_tools.build_env(ROOT)
 
 
 def prepare_job_dir(job_name, fmt, env):
     jdir = os.path.join(ROOT, "jobs", job_name)
     mode = "new-short" if fmt == "9:16" else "new"
+    py = env.get("EDITORIAL_PY") or find_python()
     if not os.path.isdir(jdir):
-        rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), mode, job_name], env)
+        rc, _ = run_cmd([py, PIPELINE_PY, mode, job_name], env)
         if rc != 0:
             raise RuntimeError("Projekt konnte nicht angelegt werden.")
     elif fmt == "9:16":
-        open(os.path.join(jdir, "format.env"), "w").write("export EDITORIAL_W=720\nexport EDITORIAL_H=1280\n")
+        open(os.path.join(jdir, "format.env"), "w", encoding="utf-8").write("export EDITORIAL_W=720\nexport EDITORIAL_H=1280\n")
     elif os.path.isfile(os.path.join(jdir, "format.env")):
         os.remove(os.path.join(jdir, "format.env"))
     return jdir
 
 
 def clean_and_transcribe(job_name, raw_audio_path, py, env):
-    has_whisper = subprocess.run([py, "-c", "import mlx_whisper"], capture_output=True).returncode == 0
-    if has_whisper:
+    if platform_tools.find_whisper_backend(py):
         rc, _ = run_cmd([py, os.path.join(ROOT, "scripts/audio_schnitt.py"), raw_audio_path, "--job", job_name], env)
         if rc == 0:
             return
-    rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "prep", raw_audio_path, "--master"], env)
+    rc, _ = run_cmd([py, PIPELINE_PY, job_name, "prep", raw_audio_path, "--master"], env)
     if rc != 0:
         raise RuntimeError("Audio konnte nicht verarbeitet werden.")
 
@@ -783,6 +892,8 @@ def start_analyze_audio(job_name, fmt, raw_audio_path):
             chapters = build_chapters_for_job(jdir, job_name)
             chapters = ai_studio.apply_rules_to_new_chapters(chapters, fmt)
             render_storyboard_previews(jdir, job_name, fmt, chapters, env)
+            save_job_meta(jdir, audioFilename=os.path.basename(raw_audio_path), format=fmt)
+            save_session(active_job=job_name)
             with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
                 json.dump(chapters, f, indent=2, ensure_ascii=False)
             with TASK_LOCK:
@@ -825,11 +936,16 @@ def start_build_from_storyboard(job_name, fmt, chapters):
 
     def worker():
         env = build_env()
+        py = env.get("EDITORIAL_PY") or find_python()
         try:
             jdir = prepare_job_dir(job_name, fmt, env)
             write_scenes_from_chapters(jdir, job_name, fmt, chapters)
+            with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
+                json.dump(chapters, f, indent=2, ensure_ascii=False)
+            save_job_meta(jdir, format=fmt)
+            save_session(active_job=job_name)
             set_task("Video, Stimme & Musik werden zusammengebaut…", 75)
-            rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "assemble", "--force", "--skip-qa"], env)
+            rc, _ = run_cmd([py, PIPELINE_PY, job_name, "assemble", "--force", "--skip-qa"], env)
             if rc != 0:
                 raise RuntimeError("Video konnte nicht zusammengebaut werden.")
             with TASK_LOCK:
@@ -878,7 +994,7 @@ def start_one_click(job_name, fmt, raw_audio_path):
             set_task("2/3 · Szenen & Figuren werden vorbereitet…", 60)
             generate_auto_scenes(jdir, job_name, fmt)
             set_task("3/3 · Video, Stimme & Musik werden zusammengebaut…", 80)
-            rc, _ = run_cmd(["bash", os.path.join(ROOT, "editorial/render.sh"), job_name, "assemble", "--force", "--skip-qa"], env)
+            rc, _ = run_cmd([py, PIPELINE_PY, job_name, "assemble", "--force", "--skip-qa"], env)
             if rc != 0:
                 raise RuntimeError("Video konnte nicht zusammengebaut werden.")
 
@@ -918,14 +1034,14 @@ def start_setup_task():
         })
 
     def worker():
-        rc, _ = run_cmd(["bash", os.path.join(ROOT, "setup.sh"), "--no-demo"], build_env())
+        rc, _ = run_cmd([sys.executable, os.path.join(ROOT, "setup.py"), "--no-demo"], build_env())
         with TASK_LOCK:
             CURRENT_TASK.update({
                 "running": False,
                 "step": "Einrichtung abgeschlossen!" if rc == 0 else "Einrichtung fehlgeschlagen",
                 "progress": 100 if rc == 0 else 0,
                 "status": "ok" if rc == 0 else "error",
-                "error": "" if rc == 0 else "Bitte prüfen, ob Xcode Tools & FFmpeg installiert sind.",
+                "error": "" if rc == 0 else "Bitte prüfen, ob Python-Pakete & FFmpeg installiert sind.",
             })
 
     threading.Thread(target=worker, daemon=True).start()
@@ -990,10 +1106,20 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         if p == "/api/state":
             with TASK_LOCK:
                 task = dict(CURRENT_TASK)
+            jobs = list_finished_jobs()
+            sess = load_session()
+            act_job = sess["activeJob"]
+            if act_job is None:
+                act_job = jobs[0]["name"] if jobs else ""
+            if act_job and not os.path.isdir(os.path.join(ROOT, "jobs", act_job)):
+                act_job = ""
+            active_data = get_job_payload(act_job) if act_job else None
             return self.send_json({
                 "status": get_system_status(),
-                "jobs": list_finished_jobs(),
+                "jobs": jobs,
                 "task": task,
+                "session": {"activeJob": act_job or "", "model": sess.get("model") or "gemini-4-neon"},
+                "activeJobData": active_data,
             })
         if p == "/api/task":
             with TASK_LOCK:
@@ -1015,7 +1141,9 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             fmt = "9:16" if os.path.isfile(os.path.join(jdir, "format.env")) else "16:9"
             if chapters and not os.path.isfile(os.path.join(jdir, "cache/sb_00.png")):
                 render_storyboard_previews(jdir, job, fmt, chapters, build_env())
-            return self.send_json({"ok": True, "job": job, "format": fmt, "chapters": chapters})
+            save_session(active_job=job)
+            payload = get_job_payload(job) or {"job": job, "format": fmt, "chapters": chapters, "chat": [], "audioName": "", "hasFinal": False}
+            return self.send_json({"ok": True, **payload})
         if p == "/media/job":
             job = qs.get("job", [""])[0]
             kind = qs.get("kind", [""])[0]
@@ -1288,9 +1416,34 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             render_storyboard_previews(jdir, job, fmt, chapters, env, only_idx=idx)
             with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
                 json.dump(chapters, f, indent=2, ensure_ascii=False)
+            save_job_meta(jdir, format=fmt)
+            save_session(active_job=job)
             with TASK_LOCK:
                 CURRENT_TASK["storyboard"] = chapters
             return self.send_json({"ok": True, "idx": idx})
+
+        if p == "/api/set-session":
+            data = self.read_json_body()
+            aj = data.get("activeJob")
+            if aj is not None and aj != "" and not SAFE_NAME_RE.match(str(aj)):
+                aj = ""
+            mod = data.get("model")
+            sess = save_session(active_job=aj, model=mod)
+            return self.send_json({"ok": True, "session": sess})
+
+        if p == "/api/save-storyboard":
+            data = self.read_json_body()
+            job = (data.get("job") or "").strip()
+            fmt = data.get("format") or "16:9"
+            chapters = data.get("chapters") or []
+            if not SAFE_NAME_RE.match(job) or not chapters:
+                return self.send_json({"ok": False}, 400)
+            jdir = os.path.join(ROOT, "jobs", job)
+            if os.path.isdir(jdir):
+                with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
+                    json.dump(chapters, f, indent=2, ensure_ascii=False)
+                save_job_meta(jdir, format=fmt)
+            return self.send_json({"ok": True})
 
         if p == "/api/save-keys":
             data = self.read_json_body()
@@ -1375,6 +1528,19 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 with TASK_LOCK:
                     CURRENT_TASK["storyboard"] = chapters
 
+            if jdir and os.path.isdir(jdir):
+                save_session(active_job=job, model=model_id)
+                append_job_chat(jdir, "user", message)
+                append_job_chat(
+                    jdir,
+                    "ai",
+                    res.get("reply") or "Übernommen.",
+                    saved_rules=res.get("savedRules") or [],
+                    updated_count=len(changed_idxs),
+                )
+            else:
+                save_session(model=model_id)
+
             return self.send_json({
                 "ok": True,
                 "mode": res.get("mode"),
@@ -1412,7 +1578,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 return self.send_json({"ok": False}, 400)
             out_dir = os.path.join(ROOT, "jobs", job, "outputs")
             if os.path.isdir(out_dir):
-                subprocess.Popen(["open", out_dir])
+                platform_tools.open_folder(out_dir)
             return self.send_json({"ok": True})
 
         self.send_error(404)

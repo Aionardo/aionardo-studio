@@ -9,13 +9,18 @@ Kette:  1 Entrauschen (DPDFNet, falls installiert; sonst ffmpeg afftdn) — höc
         6 Sprache −14 LUFS, Spitze −1 dBFS (zweistufiges loudnorm, gemessen)
 Prüft am Ende: Ausgabe exakt so lang wie Eingabe (±10 ms), sonst Abbruch — sie muss 1:1 aufs Video passen.
 Bereits gemasterte Aufnahmen (≈ −14 LUFS) NICHT nochmal durchjagen."""
-import sys, json, subprocess, argparse, tempfile, os, shutil
-FFMPEG = shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg'
-FFPROBE = shutil.which('ffprobe') or '/opt/homebrew/bin/ffprobe'
+import sys, json, subprocess, argparse, tempfile, os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if os.path.join(ROOT, "scripts") not in sys.path:
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import platform_tools
+
+FFMPEG = platform_tools.find_ffmpeg() or "ffmpeg"
+FFPROBE = platform_tools.find_ffprobe()
 ap = argparse.ArgumentParser(); ap.add_argument('inp'); ap.add_argument('out')
 ap.add_argument('--ohne-entrauschen', action='store_true'); ap.add_argument('--eq', default='')
 a = ap.parse_args()
-dauer = lambda f: float(subprocess.check_output([FFPROBE, '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]))
+dauer = lambda f: platform_tools.probe_duration(f, FFPROBE, FFMPEG)
 src = a.inp; tmp = tempfile.mkdtemp()
 # 1 Entrauschen
 if not a.ohne_entrauschen:

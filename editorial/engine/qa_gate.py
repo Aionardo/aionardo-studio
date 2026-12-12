@@ -16,10 +16,13 @@ Nutzung: python3 editorial/engine/qa_gate.py <job_dir> [--strict]
 import os, sys, re, glob, json, subprocess, shutil
 import numpy as np
 
-FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
-FFPROBE = shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe"
-
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if os.path.join(ROOT, "scripts") not in sys.path:
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import platform_tools
+
+FFMPEG = platform_tools.find_ffmpeg() or "ffmpeg"
+FFPROBE = platform_tools.find_ffprobe()
 REGAL_DIR = os.environ.get("EDITORIAL_REGAL_DIR", os.path.join(ROOT, "brand/regal/requisit"))
 PROPS_DIR = os.environ.get("EDITORIAL_PROPS_DIR", os.path.join(ROOT, "editorial/assets/props"))
 SFX_DIR = os.environ.get("EDITORIAL_SFX_DIR", os.path.join(ROOT, "brand/sfx"))
@@ -29,11 +32,8 @@ MUSIC_DIR = os.environ.get("EDITORIAL_MUSIC_DIR", os.path.join(ROOT, "brand/musi
 def probe_duration(path):
     if not os.path.exists(path):
         return None
-    out = subprocess.check_output(
-        [FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-        text=True,
-    ).strip()
-    return float(out) if out else None
+    d = platform_tools.probe_duration(path, FFPROBE, FFMPEG)
+    return d if d > 0 else None
 
 
 def check_source_rules(jdir):

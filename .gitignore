@@ -48,6 +48,9 @@ __pycache__/
 node_modules/
 vendor/
 
-# macOS
+# macOS & Windows
 .DS_Store
 ._*
+Thumbs.db
+Desktop.ini
+*.exe

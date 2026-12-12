@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """Harte Wortkanten im geschnittenen Audio finden (Nutzer 2026-12-03: „es gibt einige Stellen, wo die Wörter
 abgeschnitten werden“). Ein natürliches Wortende klingt über 30–80 ms aus; ein Schnitt ins Wort fällt in ≤ 20 ms
 von Sprachpegel (> −32 dB) unter den Raumklang (< −55 dB). Genau diese Stellen listet das Skript mit Zeit (mm:ss

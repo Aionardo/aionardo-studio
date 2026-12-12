@@ -1,0 +1,42 @@
+[
+  {
+    "idx": 0,
+    "pad": "00",
+    "label": "KAPITEL 1/2 · SYSTEM",
+    "start": 0.0,
+    "end": 5.0,
+    "transitionOut": "whip_left",
+    "isShort": false,
+    "cx": 1030,
+    "bottomY": 42,
+    "charHeight": 540,
+    "pose": "standard",
+    "vtype": "demo_intro",
+    "cardRect": [84.0, 184.0, 730.0, 340.0],
+    "tag": "OPEN-SOURCE DEMO"
+  },
+  {
+    "idx": 1,
+    "pad": "01",
+    "label": "KAPITEL 2/2 · TRENNUNG",
+    "start": 5.0,
+    "end": 10.0,
+    "transitionOut": "whip_left",
+    "isShort": false,
+    "cx": 1040,
+    "bottomY": 42,
+    "charHeight": 480,
+    "pose": "nachdenklich",
+    "vtype": "chart_line",
+    "cardRect": [84.0, 120.0, 730.0, 470.0],
+    "tag": "PIPELINE",
+    "chartTitle": "MODULARE PIPELINE · FORTSCHRITT",
+    "points": [["Setup", 15], ["Engine", 42], ["Audio", 68], ["QA-Gate", 88], ["Release", 100]],
+    "unitPrefix": "",
+    "unitSuffix": " %",
+    "lineCol": "accentColor",
+    "stampText": "MIT CODE",
+    "stampCenter": [660.0, 240.0],
+    "stampAngle": -0.09
+  }
+]

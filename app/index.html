@@ -353,7 +353,7 @@
       <div id="resultWrap" class="result-wrap hidden">
         <video id="resultVideo" controls></video>
         <div class="result-actions">
-          <button class="sec-btn" onclick="openResultFolder()">Im Finder öffnen</button>
+          <button class="sec-btn" onclick="openResultFolder()">Im Ordner öffnen</button>
           <button class="link-btn" onclick="resetForm()">Neues Video machen</button>
         </div>
       </div>
@@ -385,7 +385,7 @@
     </div>
 
     <div id="recentWrap" class="recent hidden">
-      <div class="recent-title">Letzte fertige Videos</div>
+      <div class="recent-title">Meine Projekte</div>
       <div id="recentList" class="recent-list"></div>
     </div>
   </div>
@@ -410,7 +410,7 @@
       <div class="modal-head">
         <div>
           <h2>API-Schlüssel einrichten (nur lokal)</h2>
-          <div style="font-size:13px;color:var(--muted);margin-top:3px;">Wird nur privat auf deinem Mac gespeichert (<code>brand/ai_keys.json</code>) und nie hochgeladen.</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:3px;">Wird nur lokal auf deinem Computer gespeichert (<code>brand/ai_keys.json</code>) und nie hochgeladen.</div>
         </div>
         <button class="sec-btn" type="button" onclick="closeKeysModal()">Schließen</button>
       </div>
@@ -620,7 +620,7 @@
             <div id="hfResultDrop" class="dropzone" style="margin-top:10px;padding:22px;" onclick="document.getElementById('hfResultInput').click()">
               <input type="file" id="hfResultInput" accept=".png,.jpg,.jpeg,.webp" class="hidden" />
               <div class="drop-title" style="font-size:15px;">Datei hier auswählen oder reinziehen</div>
-              <div class="drop-sub">oder kopiertes Bild mit <strong>Cmd+V</strong> einfügen</div>
+              <div class="drop-sub">oder kopiertes Bild mit <strong>Cmd+V / Strg+V</strong> einfügen</div>
             </div>
             <div id="hfStatusBox" class="notice-box hidden"></div>
           </div>
@@ -682,6 +682,8 @@
     let ACTIVE_RESULT_JOB = '';
     let AI_MODEL = 'gemini-4-neon';
     let POLL = null;
+    let HYDRATED_ONCE = false;
+    let SAVE_SB_TIMER = null;
 
     window.addEventListener('dragover', e => e.preventDefault());
     window.addEventListener('drop', e => e.preventDefault());
@@ -908,12 +910,26 @@
         jobs.forEach(j => {
           const b = document.createElement('button');
           b.className = 'recent-chip';
-          b.textContent = j.name;
+          b.textContent = j.name + (j.hasFinal ? '' : ' (Entwurf)');
+          if (ACTIVE_JOB && j.name === ACTIVE_JOB) {
+            b.style.borderColor = 'var(--accent)';
+            b.style.color = 'var(--ink)';
+          }
           b.onclick = () => loadJobIntoStudio(j.name);
           rl.appendChild(b);
         });
       } else {
         rw.classList.add('hidden');
+      }
+
+      if (!HYDRATED_ONCE && st.hasBrand) {
+        HYDRATED_ONCE = true;
+        if (data.session && data.session.model) {
+          setAiModel(data.session.model, true);
+        }
+        if (data.activeJobData) {
+          hydrateJobPayload(data.activeJobData);
+        }
       }
 
       if (!document.getElementById('styleModal').classList.contains('hidden')) {
@@ -1022,6 +1038,12 @@
         const ta = document.createElement('textarea');
         ta.className = 'sb-text';
         ta.value = ch.text || '';
+        ta.oninput = () => {
+          STORYBOARD[idx].text = ta.value;
+          delete STORYBOARD[idx].customSwift;
+          clearTimeout(SAVE_SB_TIMER);
+          SAVE_SB_TIMER = setTimeout(persistStoryboardDraft, 450);
+        };
         ta.onchange = () => {
           STORYBOARD[idx].text = ta.value;
           delete STORYBOARD[idx].customSwift;
@@ -1064,6 +1086,15 @@
         card.appendChild(body);
         list.appendChild(card);
       });
+    }
+
+    function persistStoryboardDraft() {
+      if (!ACTIVE_JOB || !STORYBOARD.length) return;
+      fetch('/api/save-storyboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: ACTIVE_JOB, format: FORMAT, chapters: STORYBOARD }),
+      }).catch(() => {});
     }
 
     async function refreshScenePreview(idx) {
@@ -1112,7 +1143,7 @@
         if (!POLL) POLL = setInterval(pollTask, 700);
       } catch (_) {
         document.getElementById('progressWrap').classList.add('hidden');
-        document.getElementById('errorBox').textContent = 'Verbindung zum Studio unterbrochen. Bitte „Studio starten.command“ einmal neu starten.';
+        document.getElementById('errorBox').textContent = 'Verbindung zum Studio unterbrochen. Bitte Studio einmal neu starten.';
         document.getElementById('errorBox').classList.remove('hidden');
       }
     }
@@ -1148,7 +1179,7 @@
       } catch (_) {
         document.getElementById('buildVideoBtn').disabled = false;
         document.getElementById('progressWrap').classList.add('hidden');
-        document.getElementById('errorBox').textContent = 'Verbindung zum Studio unterbrochen. Bitte „Studio starten.command“ einmal neu starten.';
+        document.getElementById('errorBox').textContent = 'Verbindung zum Studio unterbrochen. Bitte Studio einmal neu starten.';
         document.getElementById('errorBox').classList.remove('hidden');
       }
     }
@@ -1380,28 +1411,69 @@
       rw.classList.remove('hidden');
     }
 
+    function hydrateJobPayload(payload) {
+      if (!payload || !payload.job) return;
+      ACTIVE_JOB = payload.job;
+      document.getElementById('jobName').value = payload.job;
+      FORMAT = payload.format || '16:9';
+      setFormat(FORMAT);
+
+      if (payload.audioName || (payload.chapters && payload.chapters.length)) {
+        document.getElementById('dropzone').classList.add('compact');
+        document.getElementById('dropTitle').textContent = payload.audioName || `${payload.job}.m4a`;
+        document.getElementById('dropSub').textContent = 'Aufnahme geladen';
+        document.getElementById('changeAudioBtn').classList.remove('hidden');
+      }
+
+      if (payload.hasFinal) {
+        showResult(payload.job);
+      } else {
+        ACTIVE_RESULT_JOB = '';
+        document.getElementById('resultWrap').classList.add('hidden');
+      }
+
+      if (payload.chapters && payload.chapters.length) {
+        SB_VER = Date.now();
+        STORYBOARD = payload.chapters.map(c => ({ ...c }));
+        renderStoryboard();
+      } else {
+        STORYBOARD = [];
+        document.getElementById('storyboardWrap').classList.add('hidden');
+      }
+
+      const feed = document.getElementById('chatFeed');
+      feed.innerHTML = '';
+      const chat = payload.chat || [];
+      if (chat.length) {
+        chat.forEach(m => appendChatMsg(m.role || 'ai', m.text || '', m.savedRules || [], m.updatedCount || 0));
+      } else {
+        feed.classList.add('hidden');
+      }
+    }
+
     async function loadJobIntoStudio(job) {
-      ACTIVE_JOB = job;
-      document.getElementById('jobName').value = job;
-      showResult(job);
       try {
         const res = await fetch(`/api/job-storyboard?job=${encodeURIComponent(job)}`);
         const data = await safeJson(res);
-        if (res.ok && data.chapters && data.chapters.length) {
-          FORMAT = data.format || '16:9';
-          setFormat(FORMAT);
-          SB_VER = Date.now();
-          STORYBOARD = data.chapters;
-          renderStoryboard();
+        if (res.ok && data.ok) {
+          hydrateJobPayload(data);
+          await refreshState();
         }
       } catch (_) {}
     }
 
-    function setAiModel(m) {
+    function setAiModel(m, skipSave = false) {
       AI_MODEL = m;
       document.getElementById('mGemini').classList.toggle('active', m === 'gemini-4-neon');
       document.getElementById('mClaude').classList.toggle('active', m === 'claude-opus-5-5');
       if (STATE && STATE.status) updateChatHeader(STATE.status);
+      if (!skipSave) {
+        fetch('/api/set-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: m }),
+        }).catch(() => {});
+      }
     }
 
     function updateChatHeader(st) {
@@ -1562,6 +1634,7 @@
 
     function resetForm() {
       ACTIVE_JOB = '';
+      ACTIVE_RESULT_JOB = '';
       STORYBOARD = [];
       fi.value = '';
       document.getElementById('dropzone').classList.remove('compact');
@@ -1572,6 +1645,14 @@
       document.getElementById('storyboardWrap').classList.add('hidden');
       document.getElementById('resultWrap').classList.add('hidden');
       document.getElementById('errorBox').classList.add('hidden');
+      const feed = document.getElementById('chatFeed');
+      feed.innerHTML = '';
+      feed.classList.add('hidden');
+      fetch('/api/set-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activeJob: '' }),
+      }).catch(() => {});
     }
 
     async function openResultFolder() {

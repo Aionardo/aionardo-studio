@@ -29,9 +29,13 @@ Ergebnis: jobs/<job>/voice_orig.wav, voice.wav, audio.m4a, cache/amp_24fps.bin, 
 import argparse, json, os, re, shutil, subprocess, sys
 import numpy as np
 
-FFMPEG = shutil.which("ffmpeg") or ("/opt/homebrew/bin/ffmpeg" if os.path.isfile("/opt/homebrew/bin/ffmpeg") else "ffmpeg")
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if os.path.join(ROOT, "scripts") not in sys.path:
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import platform_tools
+
+FFMPEG = platform_tools.find_ffmpeg() or "ffmpeg"
+PIPELINE_PY = os.path.join(ROOT, "editorial", "engine", "pipeline.py")
 ap = argparse.ArgumentParser()
 ap.add_argument("inp"); ap.add_argument("--job", required=True)
 ap.add_argument("--gap", type=float, default=0.40); ap.add_argument("--lang", default="de")
@@ -77,15 +81,49 @@ if floor < -60: cmd.append("--ohne-entrauschen")
 subprocess.run(cmd, check=True)
 print(f"1 MASTER: Rauschboden {floor:.1f} dBFS -> {'ohne' if floor < -60 else 'mit'} Entrauschen + Klar-EQ")
 
-import mlx_whisper
-def tr(x16, **kw):
-    pad = np.zeros(8000, np.float32)
-    return mlx_whisper.transcribe(np.concatenate([pad, x16, pad]), path_or_hf_repo=MODEL, language=a.lang,
-                                  condition_on_previous_text=False, temperature=0, **kw)
+def _load_transcriber():
+    try:
+        import mlx_whisper
+        def _tr_mlx(x16, **kw):
+            pad = np.zeros(8000, np.float32)
+            return mlx_whisper.transcribe(
+                np.concatenate([pad, x16, pad]),
+                path_or_hf_repo=MODEL,
+                language=a.lang,
+                condition_on_previous_text=False,
+                temperature=0,
+                **kw,
+            )
+        return _tr_mlx
+    except ImportError:
+        pass
+    try:
+        from faster_whisper import WhisperModel
+        _fw_model = WhisperModel(os.environ.get("AIONARDO_WHISPER_MODEL", "small"), device="auto", compute_type="int8")
+        def _tr_fw(x16, word_timestamps=False, **_):
+            pad = np.zeros(8000, np.float32)
+            audio_in = np.concatenate([pad, x16, pad])
+            seg_iter, _ = _fw_model.transcribe(audio_in, language=a.lang, condition_on_previous_text=False, temperature=0.0, word_timestamps=word_timestamps)
+            segs, texts = [], []
+            for s in seg_iter:
+                texts.append(s.text.strip())
+                segs.append({
+                    "start": float(s.start),
+                    "end": float(s.end),
+                    "text": s.text.strip(),
+                    "words": [{"word": w.word, "start": float(w.start), "end": float(w.end)} for w in (s.words or [])],
+                })
+            return {"text": " ".join(texts), "segments": segs}
+        return _tr_fw
+    except ImportError:
+        return None
+
+
+tr = _load_transcriber()
 
 # 2. Sprechblöcke
 st = load(mast); x16 = load(mast, 1, 16000)
-words = [(w["start"] - 0.5, w["end"] - 0.5) for s in tr(x16, word_timestamps=True)["segments"] for w in s["words"]]
+words = [(w["start"] - 0.5, w["end"] - 0.5) for s in tr(x16, word_timestamps=True)["segments"] for w in s["words"]] if tr else None
 on = db_frames(st.mean(1), 480) > -32
 segs, i = [], 0
 while i < len(on):
@@ -96,7 +134,10 @@ while i < len(on):
         else: segs.append([i * 0.01, j * 0.01])
         i = j
     else: i += 1
-keep = [s for s in segs if s[1] - s[0] >= 0.12 and any(ws < s[1] - 0.05 and we > s[0] + 0.05 for ws, we in words)]
+if words is not None:
+    keep = [s for s in segs if s[1] - s[0] >= 0.12 and any(ws < s[1] - 0.05 and we > s[0] + 0.05 for ws, we in words)]
+else:
+    keep = [s for s in segs if s[1] - s[0] >= 0.18]
 blocks = []
 for s, e in keep:
     s, e = max(0, s - 0.12), min(len(st) / SR, e + 0.12)
@@ -109,7 +150,7 @@ print(f"2 BLÖCKE: {len(blocks)} Sprechblöcke, {len(segs) - len(keep)} Atmer/Ge
 
 # 3. Fehlstarts
 norm = lambda t: re.sub(r"[^\wäöüß ]", "", t.lower()).split()
-texts = ["" for _ in blocks] if a.schnell else [tr(x16[int(s * 16000):int(e * 16000)])["text"].strip() for s, e in blocks]
+texts = ["" for _ in blocks] if (a.schnell or tr is None) else [tr(x16[int(s * 16000):int(e * 16000)])["text"].strip() for s, e in blocks]
 drop = []
 for k in range(len(blocks) - 1):
     w0, w1 = norm(texts[k]), norm(texts[k + 1])
@@ -229,13 +270,15 @@ json.dump({"source": a.inp, "gap": a.gap, "tempo": a.tempo, "pause": a.pause, "f
            "blocks": texts}, open(os.path.join(JD, "schnitt.json"), "w"), indent=1, ensure_ascii=False)
 
 # 5. prep + Transkript säubern
-subprocess.run(["bash", os.path.join(ROOT, "editorial/render.sh"), a.job, "prep", voice, "--transcribe", a.lang], check=True)
+subprocess.run([sys.executable, PIPELINE_PY, a.job, "prep", voice, "--transcribe", a.lang], check=True)
 _m = out.mean(1); _e = 20 * np.log10(np.sqrt(np.convolve(_m ** 2, np.ones(480) / 480, "same")[::480]) + 1e-9)
 speech_end = (np.nonzero(_e > -32)[0][-1] + 1) * 0.01 + 0.05  # letztes echtes Sprechsignal
-wj = os.path.join(JD, "transcript_words.json"); W = json.load(open(wj))
+wj = os.path.join(JD, "transcript_words.json")
+W = json.load(open(wj)) if os.path.isfile(wj) else []
 W2 = [x for x in W if x["s"] < speech_end and re.search(r"\w", x["w"])]
-_last = (norm([t for k, t in enumerate(texts) if k not in drop][-1]) or [""])[-1]  # letztes echtes Wort
-_hit = [i for i, x in enumerate(W2) if norm(x["w"])[-1:] == [_last]]
+_real_texts = [t for k, t in enumerate(texts) if k not in drop and t.strip()]
+_last = (norm(_real_texts[-1]) or [""])[-1] if _real_texts else ""  # letztes echtes Wort
+_hit = [i for i, x in enumerate(W2) if _last and norm(x["w"])[-1:] == [_last]]
 if _hit: W2 = W2[:_hit[-1] + 1]
 speech_end = min(speech_end, W2[-1]["e"] + 0.01) if W2 else speech_end
 
@@ -293,18 +336,21 @@ if a.mitte > 0 and W2:
                 _l[1] = f"{_fmt_srt(_sh(_parse_srt(_t0)))} --> {_fmt_srt(_sh(_parse_srt(_t1)))}"
                 _new_srt.append("\n".join(_l))
         open(_srt_p, "w").write("\n\n".join(_new_srt) + "\n")
-        subprocess.run(["bash", os.path.join(ROOT, "editorial/render.sh"), a.job, "prep", voice], check=True)
+        subprocess.run([sys.executable, PIPELINE_PY, a.job, "prep", voice], check=True)
         print(f"5b FLÜSSIG: {len(cuts)} Satzmitte-Wartepausen auf {a.mitte:.2f}–0.11 s geglättet (-{sum(r for _, r in cuts):.1f}s) -> {len(out) / SR:.1f}s")
 
-json.dump(W2, open(wj, "w"), ensure_ascii=False, indent=0)
-open(os.path.join(JD, "transcript.txt"), "w").write(" ".join(x["w"] for x in W2) + "\n")
-blocks_srt = re.split(r"\n\s*\n", open(os.path.join(JD, "transcript.srt")).read().strip()); ok = []
-for b in blocks_srt:
-    l = b.splitlines()
-    if len(l) >= 3 and l[2].strip():
-        h, m, s = l[1].split(" --> ")[0].replace(",", ".").split(":")
-        if int(h) * 3600 + int(m) * 60 + float(s) < (W2[-1]["s"] + 0.01 if W2 else speech_end): ok.append(l)
-open(os.path.join(JD, "transcript.srt"), "w").write("\n\n".join("\n".join([str(n + 1)] + l[1:]) for n, l in enumerate(ok)) + "\n")
+if W2:
+    json.dump(W2, open(wj, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    open(os.path.join(JD, "transcript.txt"), "w", encoding="utf-8").write(" ".join(x["w"] for x in W2) + "\n")
+_srt_main = os.path.join(JD, "transcript.srt")
+if os.path.isfile(_srt_main):
+    blocks_srt = re.split(r"\n\s*\n", open(_srt_main, encoding="utf-8").read().strip()); ok = []
+    for b in blocks_srt:
+        l = b.splitlines()
+        if len(l) >= 3 and l[2].strip():
+            h, m, s = l[1].split(" --> ")[0].replace(",", ".").split(":")
+            if int(h) * 3600 + int(m) * 60 + float(s) < (W2[-1]["s"] + 0.01 if W2 else speech_end): ok.append(l)
+    open(_srt_main, "w", encoding="utf-8").write("\n\n".join("\n".join([str(n + 1)] + l[1:]) for n, l in enumerate(ok)) + "\n")
 gaps = subprocess.run([FFMPEG, "-nostdin", "-i", voice, "-af", "silencedetect=noise=-50dB:d=0.15", "-f", "null", "-"], capture_output=True, text=True).stderr
 g = [float(d) for st_, d in zip(re.findall(r"silence_start: ([0-9.]+)", gaps), re.findall(r"silence_duration: ([0-9.]+)", gaps)) if 0.5 < float(st_) < speech_end - 0.3]
 pk = re.findall(r"Peak:\s+(-?[0-9.]+)", subprocess.run([FFMPEG, "-nostdin", "-i", os.path.join(JD, "audio.m4a"), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr)

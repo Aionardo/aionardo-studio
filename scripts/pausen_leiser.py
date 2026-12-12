@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """Atemzüge und Geräusche in Pausen leiser machen (Nutzer 2026-12-03, Audio-Bewertung „setze um“).
 Gemessen bei Oracle: Pausenmitte meist −66 dB (sauber), aber ~10 % der Pausen tragen Atmer um −49 dB.
 In jeder Pause (Pegel < −40 dB, ≥ 0,12 s) wird alles über −60 dB um 8 dB abgesenkt, mit 15-ms-Rampen und

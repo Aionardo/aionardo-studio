@@ -1,10 +1,10 @@
 # AIonardo Studio
 
-Erstelle eigene Erklärvideos direkt auf deinem Mac – **ohne Abo-Software**.
+Erstelle eigene Erklärvideos direkt auf deinem Computer (Windows & macOS) – **ohne Abo-Software**.
 Aufgebaut nach dem Prinzip **„Technik teilen, Stil schützen“**:
 
 - **Öffentlich auf GitHub (`MIT`):** Das Werkzeug (Browser-Oberfläche, Video-Baukasten, automatischer Ton-Schnitt) + ein neutrales Beispiel-Video (`themes/demo/`).
-- **Immer privat auf deinem Mac (`.gitignore`):** Dein eigener Stil (Farben, Charakter-Bilder, Banner, Regeln) und deine Videos (`brand/`, `regeln/`, `jobs/`) werden **nie** auf GitHub hochgeladen ([BRAND_NOTICE.md](BRAND_NOTICE.md)).
+- **Immer privat auf deinem Computer (`.gitignore`):** Dein eigener Stil (Farben, Charakter-Bilder, Banner, Regeln) und deine Videos (`brand/`, `regeln/`, `jobs/`) werden **nie** auf GitHub hochgeladen ([BRAND_NOTICE.md](BRAND_NOTICE.md)).
 
 ---
 
@@ -12,7 +12,10 @@ Aufgebaut nach dem Prinzip **„Technik teilen, Stil schützen“**:
 
 ### Weg A: Mit Browser-Oberfläche (am einfachsten, ohne Terminal-Stress)
 1. Repository herunterladen (`git clone https://github.com/Aionardo/aionardo-studio.git` oder als ZIP).
-2. Im Ordner auf **`Studio starten.command`** doppelklicken – dein Browser öffnet die Studio-Oberfläche.
+2. Doppelklick auf den Starter im Ordner:
+   - **Windows:** **`Studio starten.bat`**
+   - **macOS:** **`Studio starten.command`**
+   Dein Browser öffnet automatisch die Studio-Oberfläche (beim ersten Start auf Windows richtet sich alles von selbst ein).
 3. **Beim ersten Start (ca. 1 Minute):** Kanalname eingeben, dein **`avatar.png`** reinziehen (oder direkt über [Higgsfield](https://higgsfield.ai?fpr=ainardo) erstellen) und Look wählen (Hintergrund wird automatisch freigestellt).
 4. **Für jedes Video:** Sprachaufnahme reinziehen → Szenen & passende Avatar-Posen prüfen (fehlende Haltungen direkt mit Referenz-Prompt über [Higgsfield](https://higgsfield.ai?fpr=ainardo) erzeugen & reinziehen) → **„Fertiges Video erstellen“** klicken → fertig. *(Weitere Posen & Farben kannst du auch jederzeit über „Avatar & Stil“ verwalten.)*
 
@@ -20,8 +23,8 @@ Aufgebaut nach dem Prinzip **„Technik teilen, Stil schützen“**:
 ```bash
 git clone https://github.com/Aionardo/aionardo-studio.git
 cd aionardo-studio
-./studio setup
-./studio app
+python setup.py
+python studio.py app
 ```
 
 ---
@@ -38,8 +41,9 @@ cd aionardo-studio
 
 | Was du siehst | Wofür es da ist | Auf GitHub? |
 |---|---|---|
-| `Studio starten.command` | Doppelklick-Starter für die Browser-Oberfläche | Ja |
-| `studio` & `setup.sh` | Einfache Terminal-Befehle & Ein-Klick-Einrichtung | Ja |
+| `Studio starten.bat` | Doppelklick-Starter für Windows | Ja |
+| `Studio starten.command` | Doppelklick-Starter für macOS | Ja |
+| `studio.py` & `setup.py` | Plattformübergreifende Einrichtung & CLI (Windows + macOS) | Ja |
 | `app/` | Lokale Studio-Oberfläche im Browser (läuft nur bei dir) | Ja |
 | `editorial/` & `scripts/` | Die eigentliche Video- & Audio-Technik | Ja |
 | `themes/demo/` & `examples/demo/` | Neutrales Beispiel-Design zum sofortigen Testen | Ja |
@@ -50,5 +54,5 @@ cd aionardo-studio
 
 ## Voraussetzungen & Lizenz
 
-- **System:** macOS (benötigt `swiftc`, `ffmpeg` und Python 3; `./studio setup` prüft und richtet fehlende Python-Pakete automatisch in `.venv` ein).
+- **System:** Windows 10/11 oder macOS (benötigt nur **Python 3.10+** — `setup.py` / `Studio starten.bat` richtet alle Pakete samt FFmpeg automatisch in `.venv` ein; auf macOS wird zusätzlich automatisch die native Swift-Engine genutzt, falls Xcode Tools installiert sind).
 - **Lizenz:** Code & Demo unter **MIT License** ([LICENSE](LICENSE)) · eigene Marke, Charakter-Bilder & Videos unter **All Rights Reserved** ([BRAND_NOTICE.md](BRAND_NOTICE.md)).

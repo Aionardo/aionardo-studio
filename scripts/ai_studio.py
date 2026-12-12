@@ -327,16 +327,19 @@ def detect_local_feedback_and_edits(message, chapters):
 
 
 def _compile_check_job(jdir):
-    """Testet, ob Swift-Code sauber kompiliert (nie kaputten Code hinterlassen!)."""
+    """Testet, ob Swift-Code sauber kompiliert (nur unter macOS mit Xcode Tools)."""
+    import platform_tools
+    swiftc = platform_tools.find_swiftc()
+    if not swiftc:
+        return False, "Direkte Swift-Code-Szenen werden nur unter macOS unterstützt (auf Windows nutzt AIonardo die Python-Render-Engine)."
     core = os.path.join(ROOT, "editorial/engine/Core.swift")
-    main = os.path.join(ROOT, "editorial/engine/Main.swift")
+    main = os.path.join(ROOT, "editorial/engine/main.swift")
     tl = os.path.join(jdir, "timeline.swift")
     scenes = sorted(
         os.path.join(jdir, "scenes", f)
         for f in os.listdir(os.path.join(jdir, "scenes"))
         if f.endswith(".swift")
     )
-    swiftc = "/usr/bin/swiftc" if os.path.isfile("/usr/bin/swiftc") else (shutil.which("swiftc") or "swiftc")
     res = subprocess.run(
         [swiftc, "-parse", core, tl, *scenes, main],
         cwd=ROOT,
@@ -502,5 +505,9 @@ def apply_custom_swift_safely(jdir, custom_scenes):
         for p, old_code in backups.items():
             with open(p, "w", encoding="utf-8") as f:
                 f.write(old_code)
+        for p_item in custom_scenes:
+            path = os.path.join(sdir, f"Scene{int(p_item.get('idx', -1)):02d}_Auto.swift")
+            if path not in backups and os.path.isfile(path):
+                os.remove(path)
         return False, [], err
     return True, changed_idxs, ""
