@@ -217,6 +217,8 @@ def generate_higgsfield_candidates(pose, prompt, ref_png, count=2):
         raw_out = (res.stdout or "") + "\n" + (res.stderr or "")
         if any(w in raw_out.lower() for w in ("not authenticated", "session expired")):
             return "needs_auth", [], "Higgsfield CLI ist abgelaufen ('higgsfield auth login')."
+        if "not_enough_credits" in raw_out.lower():
+            return "no_credits", [], "Im Higgsfield CLI sind keine API-Credits aktiv — erstelle das Bild einfach im Browser über higgsfield.ai."
         if res.returncode != 0:
             last_err = (res.stderr or res.stdout or "").strip()[:240]
             continue

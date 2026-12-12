@@ -216,11 +216,17 @@
       font-size: 13px; line-height: 1; cursor: pointer;
     }
 
-    .hf-ref-row { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 14px; }
-    .hf-ref-row img { width: 58px; height: 74px; object-fit: contain; background: var(--bg); border-radius: 8px; border: 1px solid var(--border); }
-    .cand-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
-    .cand-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); text-align: center; }
-    .cand-card img { max-height: 160px; max-width: 100%; object-fit: contain; background: var(--bg); border-radius: 8px; padding: 6px; margin-bottom: 10px; }
+    .hf-ref-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
+    .hf-ref-row img { width: 52px; height: 66px; object-fit: contain; background: var(--bg); border-radius: 8px; border: 1px solid var(--border); }
+    .step-list { display: flex; flex-direction: column; gap: 12px; }
+    .step-box { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+    .step-num {
+      flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #FFF;
+      font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; margin-top: 1px;
+    }
+    .step-body { flex: 1 1 auto; min-width: 0; }
+    .step-title { font-size: 15px; font-weight: 700; }
+    .step-desc { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 3px; }
 
     .notice-box {
       margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface);
@@ -329,48 +335,70 @@
     </div>
   </div>
 
-  <!-- Higgsfield-Generator / Ergebnis-Auswahl für eine fehlende Pose -->
+  <!-- Schritt-für-Schritt-Anleitung: Fehlende Pose manuell über Higgsfield erstellen & hochladen -->
   <div id="hfModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeHfModal()">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="hfModalTitle">Pose über Higgsfield generieren</h2>
+        <div>
+          <h2 id="hfModalTitle">Neue Pose über Higgsfield erstellen</h2>
+          <div style="font-size:13px;color:var(--muted);margin-top:3px;">So erstellst du die passende Haltung in 4 Schritten und lädst sie danach hier hoch:</div>
+        </div>
         <button class="sec-btn" type="button" onclick="closeHfModal()">Schließen</button>
       </div>
 
-      <div class="hf-ref-row">
-        <img id="hfRefImg" alt="Hauptcharakter" />
-        <div style="flex:1 1 auto;">
-          <div style="font-weight:700;font-size:14px;">Referenz: Dein Hauptcharakter (standard.png)</div>
-          <div style="font-size:13px;color:var(--muted);margin-top:2px;">Wird beim Generieren automatisch als Vorlage für Gesicht, Stil &amp; Farben genommen.</div>
+      <div class="step-list">
+        <div class="step-box">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Hauptfigur als Vorlage speichern</div>
+            <div class="step-desc">Lade deinen Hauptcharakter einmal herunter, damit das neue Bild genau im selben Stil bleibt.</div>
+            <div class="hf-ref-row" style="margin-top:8px;">
+              <img id="hfRefImg" alt="Hauptcharakter" />
+              <div style="flex:1 1 auto;font-size:13px;color:var(--muted);">Deine Hauptfigur (<code>standard.png</code>)</div>
+              <a id="hfRefDownload" class="sec-btn" href="/media/pose?file=standard" download="hauptcharakter.png">Vorlage speichern</a>
+            </div>
+          </div>
         </div>
-        <a id="hfRefDownload" class="sec-btn" href="/media/pose?file=standard" download="hauptcharakter.png">Speichern</a>
-      </div>
 
-      <label class="field-label" for="hfPromptBox" style="margin-top:0;">Prompt für diese Haltung</label>
-      <textarea id="hfPromptBox" rows="3"></textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-        <button id="hfRunBtn" type="button" class="accent-sm-btn" onclick="runHiggsfieldAction()">Über Higgsfield generieren</button>
-        <button type="button" class="sec-btn" onclick="copyHfPrompt()">Prompt kopieren</button>
-        <a class="sec-btn" href="https://higgsfield.ai?fpr=ainardo" target="_blank" rel="noopener">Higgsfield öffnen ↗</a>
-      </div>
+        <div class="step-box">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Prompt kopieren</div>
+            <div class="step-desc">Dieser fertige Text beschreibt genau die Haltung, die zu deinem Text passt:</div>
+            <textarea id="hfPromptBox" rows="3" style="margin-top:8px;"></textarea>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+              <button type="button" class="sec-btn" onclick="copyHfPrompt()">Prompt kopieren</button>
+              <span id="hfCopiedTag" class="hidden" style="font-size:13px;color:var(--ok);font-weight:600;">✓ In Zwischenablage kopiert</span>
+            </div>
+          </div>
+        </div>
 
-      <div id="hfBusy" class="progress-wrap hidden">
-        <div style="font-weight:600;font-size:14px;">Higgsfield erzeugt Vorschläge mit deinem Hauptcharakter…</div>
-      </div>
+        <div class="step-box">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Bei Higgsfield erzeugen &amp; bestes Bild laden</div>
+            <div class="step-desc">
+              Öffne Higgsfield, wähle ein Bild-Modell (z. B. <strong>Nano Banana 2</strong>), lade dein Vorlage-Bild aus <strong>Schritt 1</strong> als Referenz hoch, füge den kopierten Prompt ein und speichere das beste Ergebnis auf deinem Mac.
+            </div>
+            <div style="margin-top:10px;">
+              <a class="accent-sm-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://higgsfield.ai?fpr=ainardo" target="_blank" rel="noopener">Higgsfield öffnen ↗</a>
+            </div>
+          </div>
+        </div>
 
-      <div id="hfStatusBox" class="notice-box hidden"></div>
-
-      <!-- Falls Higgsfield CLI Ergebnisse geliefert hat: bestes Bild auswählen -->
-      <div id="hfCandidatesWrap" class="hidden" style="margin-top:16px;">
-        <div style="font-weight:700;font-size:14px;">Wähle das beste Avatar-Ergebnis:</div>
-        <div id="hfCandidatesGrid" class="cand-grid"></div>
-      </div>
-
-      <!-- Direktes Reinziehen / Einfügen (Cmd+V) des besten Higgsfield-Bildes -->
-      <div id="hfResultDrop" class="dropzone" style="margin-top:16px;padding:24px;" onclick="document.getElementById('hfResultInput').click()">
-        <input type="file" id="hfResultInput" accept=".png,.jpg,.jpeg,.webp" class="hidden" />
-        <div class="drop-title" style="font-size:15px;">Bestes Higgsfield-Ergebnis hier reinziehen</div>
-        <div class="drop-sub">oder klicken bzw. kopiertes Bild mit <strong>Cmd+V</strong> einfügen — Hintergrund wird automatisch entfernt &amp; gespeichert</div>
+        <div class="step-box">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">Fertiges Bild hier manuell hochladen</div>
+            <div class="step-desc">Der Hintergrund wird beim Hochladen automatisch entfernt und direkt für alle passenden Szenen übernommen.</div>
+            <div id="hfResultDrop" class="dropzone" style="margin-top:10px;padding:22px;" onclick="document.getElementById('hfResultInput').click()">
+              <input type="file" id="hfResultInput" accept=".png,.jpg,.jpeg,.webp" class="hidden" />
+              <div class="drop-title" style="font-size:15px;">Datei hier auswählen oder reinziehen</div>
+              <div class="drop-sub">oder kopiertes Bild mit <strong>Cmd+V</strong> einfügen</div>
+            </div>
+            <div id="hfStatusBox" class="notice-box hidden"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -764,13 +792,13 @@
           const genBtn = document.createElement('button');
           genBtn.type = 'button';
           genBtn.className = 'accent-sm-btn';
-          genBtn.textContent = 'Über Higgsfield generieren';
+          genBtn.textContent = 'Mit Higgsfield erstellen';
           genBtn.onclick = () => openHfModal(ch.pose);
 
           const upBtn = document.createElement('button');
           upBtn.type = 'button';
           upBtn.className = 'sec-btn';
-          upBtn.textContent = 'Bild reinziehen / wählen';
+          upBtn.textContent = 'Bild manuell hochladen';
           upBtn.onclick = () => { ACTIVE_POSE_TARGET = ch.pose; inlinePoseFi.click(); };
 
           actions.appendChild(genBtn);
@@ -908,105 +936,39 @@
       await refreshState();
     }
 
-    /* Higgsfield Modal (Referenz + Prompt + CLI-Varianten / Drag+Cmd+V) */
+    /* Higgsfield 4-Schritte-Anleitung + manueller Upload */
     function openHfModal(poseId) {
       HF_TARGET_POSE = poseId;
       const st = (STATE && STATE.status) || {};
       const slot = (st.poseSlots || []).find(s => s.id === poseId);
       const refName = (st.poses && st.poses[0]) || 'standard';
 
-      document.getElementById('hfModalTitle').textContent = `Pose „${poseDisplayName(poseId)}“ über Higgsfield erzeugen`;
+      document.getElementById('hfModalTitle').textContent = `Pose „${poseDisplayName(poseId)}“ über Higgsfield erstellen`;
       document.getElementById('hfRefImg').src = `/media/pose?file=${encodeURIComponent(refName)}&t=${Date.now()}`;
       document.getElementById('hfRefDownload').href = `/media/pose?file=${encodeURIComponent(refName)}`;
       document.getElementById('hfPromptBox').value = (slot && slot.prompt)
         || `Use the exact character from the reference image: identical proportions, face, eyes, line weight, colors and outfit. New pose: ${poseId.replace(/_/g, ' ')}. Full body head to toe on a solid flat off-white background, no text, no drop shadow, clean 2D editorial vector illustration.`;
 
-      document.getElementById('hfBusy').classList.add('hidden');
+      document.getElementById('hfCopiedTag').classList.add('hidden');
       document.getElementById('hfStatusBox').classList.add('hidden');
-      document.getElementById('hfCandidatesWrap').classList.add('hidden');
       document.getElementById('hfModal').classList.remove('hidden');
-      copyHfPrompt(true);
     }
 
     function closeHfModal() {
       document.getElementById('hfModal').classList.add('hidden');
     }
 
-    async function copyHfPrompt(silent = false) {
-      const txt = document.getElementById('hfPromptBox').value.trim();
+    async function copyHfPrompt() {
+      const box = document.getElementById('hfPromptBox');
+      const txt = box.value.trim();
       if (!txt) return;
       try {
         await navigator.clipboard.writeText(txt);
-        if (!silent) {
-          const box = document.getElementById('hfStatusBox');
-          box.textContent = 'Prompt in die Zwischenablage kopiert! Bei Higgsfield zusammen mit dem Referenzbild einfügen.';
-          box.classList.remove('hidden');
-        }
-      } catch (_) {}
-    }
-
-    async function runHiggsfieldAction() {
-      const busy = document.getElementById('hfBusy');
-      const box = document.getElementById('hfStatusBox');
-      const cWrap = document.getElementById('hfCandidatesWrap');
-      const cGrid = document.getElementById('hfCandidatesGrid');
-      const btn = document.getElementById('hfRunBtn');
-
-      btn.disabled = true;
-      busy.classList.remove('hidden');
-      box.classList.add('hidden');
-      cWrap.classList.add('hidden');
-
-      const prompt = document.getElementById('hfPromptBox').value.trim();
-      const res = await fetch('/api/generate-pose', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pose: HF_TARGET_POSE, prompt, preferHiggsfieldWeb: true }),
-      });
-      const data = await res.json();
-      btn.disabled = false;
-      busy.classList.add('hidden');
-
-      if (!res.ok || !data.ok) {
-        box.textContent = data.message || 'Anfrage fehlgeschlagen.';
-        box.classList.remove('hidden');
-        return;
+      } catch (_) {
+        box.select();
+        document.execCommand('copy');
       }
-
-      if (data.method === 'higgsfield_candidates' && data.candidates && data.candidates.length) {
-        cGrid.innerHTML = '';
-        data.candidates.forEach(c => {
-          const d = document.createElement('div');
-          d.className = 'cand-card';
-          d.innerHTML = `<img src="/media/candidate?file=${encodeURIComponent(c.id)}&t=${Date.now()}" alt="Vorschlag" />`;
-          const pick = document.createElement('button');
-          pick.type = 'button';
-          pick.className = 'accent-sm-btn';
-          pick.textContent = 'Bestes Ergebnis übernehmen';
-          pick.onclick = () => acceptCandidate(c.id);
-          d.appendChild(pick);
-          cGrid.appendChild(d);
-        });
-        cWrap.classList.remove('hidden');
-        return;
-      }
-
-      await copyHfPrompt(true);
-      box.innerHTML = (data.message ? `<strong>${data.message}</strong><br>` : '') +
-        'Der Prompt wurde automatisch kopiert. Klicke auf <a href="https://higgsfield.ai?fpr=ainardo" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700;">Higgsfield öffnen ↗</a>, lade links dein Referenzbild hoch, füge den Prompt ein und ziehe danach dein bestes Ergebnis einfach unten in das Feld (oder drücke <strong>Cmd+V</strong>).';
-      box.classList.remove('hidden');
-    }
-
-    async function acceptCandidate(candidateId) {
-      const res = await fetch('/api/accept-candidate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidate: candidateId, pose: HF_TARGET_POSE }),
-      });
-      if (res.ok) {
-        closeHfModal();
-        await refreshState();
-      }
+      document.getElementById('hfCopiedTag').classList.remove('hidden');
     }
 
     async function uploadHfPoseResult(file) {
