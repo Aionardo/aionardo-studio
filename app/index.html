@@ -227,6 +227,9 @@
     .step-body { flex: 1 1 auto; min-width: 0; }
     .step-title { font-size: 15px; font-weight: 700; }
     .step-desc { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 3px; }
+    .hf-mini-steps { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: var(--ink); }
+    .hf-mini-steps li { margin-bottom: 3px; }
+    .hf-guide-svg { width: 100%; height: auto; display: block; margin-top: 12px; border-radius: 12px; }
 
     .notice-box {
       margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface);
@@ -376,13 +379,65 @@
         <div class="step-box">
           <div class="step-num">3</div>
           <div class="step-body">
-            <div class="step-title">Bei Higgsfield erzeugen &amp; bestes Bild laden</div>
-            <div class="step-desc">
-              Öffne Higgsfield, wähle ein Bild-Modell (z. B. <strong>Nano Banana 2</strong>), lade dein Vorlage-Bild aus <strong>Schritt 1</strong> als Referenz hoch, füge den kopierten Prompt ein und speichere das beste Ergebnis auf deinem Mac.
-            </div>
-            <div style="margin-top:10px;">
+            <div class="step-title">Bei Higgsfield genau so einfügen &amp; generieren</div>
+            <div style="margin-top:8px;">
               <a class="accent-sm-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://higgsfield.ai?fpr=ainardo" target="_blank" rel="noopener">Higgsfield öffnen ↗</a>
             </div>
+            <ol class="hf-mini-steps">
+              <li>Auf Higgsfield oben auf <strong>„Bild“</strong> <em>(bzw. „Image“)</em> klicken</li>
+              <li>Als Modell <strong>„Nano Banana 2“</strong> auswählen</li>
+              <li>Beim <strong>„+“-Bildfeld</strong> dein gespeichertes Vorlage-Bild (<strong>Schritt 1</strong>) hochladen</li>
+              <li>Im Textfeld den kopierten <strong>Prompt (Schritt 2)</strong> einfügen</li>
+              <li>Auf <strong>„Generieren“</strong> klicken und dein bestes Bild herunterladen</li>
+            </ol>
+
+            <svg class="hf-guide-svg" viewBox="0 0 600 222" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Anleitung für Higgsfield: 1 Bild wählen, 2 Modell wählen, 3 Referenzbild einfügen, 4 Prompt einfügen, 5 Generieren">
+              <rect x="4" y="4" width="592" height="214" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+              <!-- Obere Navigation -->
+              <text x="20" y="28" font-size="13" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">higgsfield.ai</text>
+              <rect x="116" y="10" width="98" height="26" rx="7" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+              <text x="165" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif">Bild / Image</text>
+              <rect x="224" y="10" width="60" height="26" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1" />
+              <text x="254" y="27" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="-apple-system,sans-serif">Video</text>
+              <line x1="4" y1="43" x2="596" y2="43" stroke="var(--border)" stroke-width="1" />
+              <circle cx="116" cy="13" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+              <text x="116" y="17" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">1</text>
+
+              <!-- Schritt 2: Modell -->
+              <rect x="20" y="56" width="182" height="36" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6" />
+              <text x="34" y="78" font-size="11.5" font-weight="600" fill="var(--ink)" font-family="-apple-system,sans-serif">Modell: Nano Banana 2 ▾</text>
+              <circle cx="20" cy="58" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+              <text x="20" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">2</text>
+
+              <!-- Schritt 3: Referenzbild -->
+              <rect x="214" y="56" width="178" height="36" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="4 3" />
+              <text x="228" y="78" font-size="11.5" font-weight="600" fill="var(--ink)" font-family="-apple-system,sans-serif">+ Referenzbild einfügen</text>
+              <circle cx="214" cy="58" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+              <text x="214" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">3</text>
+
+              <!-- Schritt 4: Prompt -->
+              <rect x="20" y="104" width="372" height="56" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6" />
+              <text x="34" y="124" font-size="11" fill="var(--muted)" font-family="-apple-system,sans-serif">Prompt-Feld:</text>
+              <text x="34" y="143" font-size="11.5" font-weight="600" fill="var(--ink)" font-family="-apple-system,sans-serif">"Use the exact character from the reference..."</text>
+              <circle cx="20" cy="106" r="10" fill="var(--accent)" stroke="#FFF" stroke-width="1.5" />
+              <text x="20" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">4</text>
+
+              <!-- Schritt 5: Generieren -->
+              <rect x="252" y="170" width="140" height="34" rx="8" fill="var(--accent)" />
+              <text x="322" y="191" text-anchor="middle" font-size="13" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">Generieren</text>
+              <circle cx="252" cy="172" r="10" fill="var(--ink)" stroke="#FFF" stroke-width="1.5" />
+              <text x="252" y="176" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF" font-family="-apple-system,sans-serif">5</text>
+
+              <!-- Ergebnis rechts -->
+              <rect x="410" y="56" width="172" height="148" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.2" />
+              <rect x="424" y="68" width="68" height="44" rx="6" fill="var(--card)" stroke="var(--accent)" stroke-width="1.8" />
+              <text x="458" y="94" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent)" font-family="-apple-system,sans-serif">★ Bestes</text>
+              <rect x="500" y="68" width="68" height="44" rx="6" fill="var(--card)" stroke="var(--border)" stroke-width="1" />
+              <rect x="424" y="120" width="68" height="44" rx="6" fill="var(--card)" stroke="var(--border)" stroke-width="1" />
+              <rect x="500" y="120" width="68" height="44" rx="6" fill="var(--card)" stroke="var(--border)" stroke-width="1" />
+              <text x="496" y="182" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink)" font-family="-apple-system,sans-serif">⬇ Herunterladen &amp;</text>
+              <text x="496" y="196" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="-apple-system,sans-serif">unten in Schritt 4 hochladen</text>
+            </svg>
           </div>
         </div>
 
