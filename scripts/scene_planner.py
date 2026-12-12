@@ -33,16 +33,24 @@ VISUAL_LABELS = {
 
 STOP_WORDS = {
     "der", "die", "das", "ein", "eine", "einen", "einem", "einer", "eines", "und", "oder",
-    "doch", "aber", "wie", "man", "auf", "bei", "vor", "nach", "mit", "für", "fuer", "gegen",
-    "vom", "von", "zum", "zur", "dem", "den", "des", "ist", "sind", "war", "waren", "wird",
+    "doch", "aber", "wie", "man", "in", "im", "an", "am", "zu", "zum", "zur", "um", "ins",
+    "aus", "durch", "ohne", "bis", "seit", "auf", "bei", "vor", "nach", "mit", "für", "fuer",
+    "gegen", "vom", "von", "dem", "den", "des", "ist", "sind", "war", "waren", "wird",
     "werden", "wurde", "hat", "haben", "kann", "muss", "soll", "darf", "will", "galt", "zählt",
-    "zaehlt", "alle", "alles", "fast", "ganz", "ganzes", "heute", "noch", "schon", "sehr", "mehr",
-    "unter", "über", "ueber", "rund", "etwa", "dass", "weil", "wenn", "als", "während", "waehrend",
-    "sich", "sie", "ihr", "wir", "uns", "euch", "hier", "dort", "gerade", "einfach", "genau",
-    "stell", "dir", "mir", "dich", "mich", "ihm", "ihn", "es", "er", "mal", "lang", "immer",
-    "nie", "nur", "auch", "nicht", "kein", "keine", "keinen", "damit", "dabei", "darauf",
-    "dazu", "bevor", "obwohl", "bereits", "erstmals", "gleichzeitig", "tatsächlich", "tatsaechlich",
-    "gräbt", "graebt", "starren", "gebannt", "warten", "schauen", "vorne", "hinten", "stillen",
+    "zaehlt", "alle", "alles", "aller", "fast", "ganz", "ganzes", "heute", "noch", "schon",
+    "sehr", "mehr", "unter", "über", "ueber", "rund", "etwa", "dass", "weil", "wenn", "als",
+    "während", "waehrend", "sich", "sie", "ihr", "wir", "uns", "euch", "hier", "dort", "gerade",
+    "einfach", "genau", "stell", "dir", "mir", "dich", "mich", "ihm", "ihn", "es", "er", "mal",
+    "lang", "immer", "nie", "nur", "auch", "nicht", "kein", "keine", "keinen", "damit", "dabei",
+    "darauf", "dazu", "bevor", "obwohl", "bereits", "erstmals", "gleichzeitig", "tatsächlich",
+    "tatsaechlich", "weltweit", "direkt", "indirekt", "plötzlich", "ploetzlich", "riesige",
+    "riesigen", "mittelalterliche", "mittelalterlichen", "große", "grosse", "großen", "grossen",
+    "kleine", "kleinen", "anderer", "andere", "anderen", "heftigen", "ungeschriebenes",
+    "einzige", "stärkere", "staerkere", "gräbt", "graebt", "starren", "gebannt", "warten",
+    "schauen", "schaut", "sieht", "vorne", "hinten", "stillen", "stürzte", "stuerzte", "ab",
+    "folgen", "klären", "klaeren", "baut", "hindurch", "seine", "seinen", "seiner", "ihre",
+    "gehören", "gehoeren", "gilt", "schritt", "unterstützt", "unterstuetzt", "arbeit",
+    "ihren", "ihrer", "deine", "meine", "unser", "unsere", "diese", "dieser", "dieses", "diesem",
 }
 
 
@@ -125,38 +133,120 @@ def extract_numbers(text):
     return hits
 
 
-def extract_topic_tag(text, fallback="ANALYSE"):
+TAG_SKIP_WORDS = {
+    "jahr", "jahre", "jahrzehnt", "monat", "monate", "woche", "wochen", "tag", "tage",
+    "stunde", "stunden", "prozent", "dollar", "euro", "milliarden", "milliarde",
+    "millionen", "million", "gesetz", "ungeschriebenes", "teil", "drittel", "hälfte",
+    "anzahl", "zahl", "weltweit", "heute", "damals", "plötzlich", "heftigen",
+}
+
+
+def extract_topic_tag(text, fallback="FAKT", max_words=2):
     words = re.findall(r"[A-Za-zÄÖÜäöüß0-9-]+", text or "")
-    picks = [w for w in words if len(w) > 3 and w.lower() not in STOP_WORDS and not w.isdigit()]
-    # Bevorzuge konkrete Nomen / Markennamen (großgeschrieben) vor allgemeinen Wörtern
-    nouns = [w for w in picks if w[0].isupper()]
-    chosen = nouns[:2] if len(nouns) >= 2 else (nouns + [w for w in picks if w not in nouns])[:2]
+    picks = [
+        w for w in words
+        if len(w) > 3 and w.lower() not in STOP_WORDS and w.lower() not in TAG_SKIP_WORDS and not w.isdigit()
+    ]
+    # Markennamen / Eigennamen (mit Großbuchstaben, nicht am Satzanfang bevorzugt) oder eindeutige Substantive
+    caps = [w for w in picks if w[0].isupper()]
+    chosen = caps[:max_words] if caps else picks[:max_words]
     if chosen:
-        return " · ".join(p.upper() for p in chosen)[:26]
+        return " · ".join(p.upper() for p in chosen)[:24]
     return fallback
 
 
-def extract_nodes(text):
-    """Zerlegt einen Absatz in 3 kompakte Knoten-Titel für Diagramme."""
-    clauses = [c.strip() for c in re.split(r"[.!?;]+", text or "") if len(c.strip()) > 3]
-    if len(clauses) < 3:
-        clauses = [c.strip() for c in re.split(r"[,:.!?]+", text or "") if len(c.strip()) > 3]
+def extract_concise_punchline(text, exclude_words=None, max_words=3, sep=" · "):
+    """Wählt die wichtigsten Substantive/Begriffe als knappe Schlagzeile ohne Wort-Wiederholung."""
+    skip = {w.lower().strip(".,;:") for w in (exclude_words or set()) if w}
+    clauses = [c.strip() for c in re.split(r"[.!?;]+", text or "") if c.strip()]
+    best = next((c for c in clauses if re.search(r"\d", c)), clauses[0] if clauses else (text or ""))
+    raw_words = re.findall(r"[A-Za-zÄÖÜäöüß0-9€$%.-]+", best)
+    candidates = []
+    seen = set(skip)
+    for idx_w, w in enumerate(raw_words):
+        clean = w.strip(".,;:")
+        wl = clean.lower()
+        if (
+            len(clean) < 3
+            or wl in STOP_WORDS
+            or wl in TAG_SKIP_WORDS
+            or wl in seen
+            or re.match(r"^\d+(?:[.,]\d+)?%?$", wl)
+            or "%" in clean
+            or "$" in clean
+            or "€" in clean
+            or wl in ("prozent", "dollar", "euro", "milliarden", "millionen", "mrd", "mio")
+        ):
+            continue
+        is_noun = clean[0].isupper()
+        candidates.append((0 if (is_noun and idx_w > 0) else (1 if is_noun else 2), idx_w, clean))
+        seen.add(wl)
+
+    if not candidates and raw_words:
+        # Rückfall auf Satz-Substantive im gesamten Text
+        for idx_w, w in enumerate(re.findall(r"[A-Za-zÄÖÜäöüß-]+", text or "")):
+            wl = w.lower()
+            if len(w) >= 3 and wl not in STOP_WORDS and wl not in seen:
+                candidates.append((0 if w[0].isupper() else 1, idx_w, w))
+                seen.add(wl)
+
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    chosen = sorted(candidates[:max_words], key=lambda item: item[1])
+    picked = [item[2] for item in chosen]
+    if not picked:
+        return ""
+    # Wenn Adjektiv + Substantiv natürlich hintereinander stehen, mit Leerzeichen verbinden
+    res = " ".join(picked) if (len(picked) == 2 and not picked[0][0].isupper() and picked[1][0].isupper()) else (sep.join(picked) if len(picked) > 1 else picked[0])
+    return res[:1].upper() + res[1:]
+
+
+def extract_nodes(text, exclude_words=None, dedupe=True):
+    """Zerlegt einen Absatz in 3 kompakte, nicht-doppelte Knoten-Titel für Diagramme."""
+    used = {w.lower().strip(".,;:") for w in (exclude_words or set()) if w} if dedupe else set()
+    clauses = [c.strip() for c in re.split(r"[.!?;,]+", text or "") if len(c.strip()) > 3]
+
+    # Pro Teilsatz nur aussagekräftige Substantive/Namen einsammeln
+    buckets = []
+    for cl in clauses:
+        words = re.findall(r"[A-Za-zÄÖÜäöüß0-9$€%.-]+", cl)
+        core = []
+        for w in words:
+            wl = w.lower().strip(".,;:")
+            if len(wl) < 3 or wl in STOP_WORDS or (dedupe and wl in used):
+                continue
+            if w[0].isupper() or len(core) == 0:
+                core.append(w)
+        # Bevorzuge echte Substantive (Großbuchstaben)
+        nouns = [w for w in core if w[0].isupper()]
+        picked = nouns or core
+        if picked:
+            uniq = []
+            for pw in picked:
+                pwl = pw.lower()
+                if pwl not in [u.lower() for u in uniq] and (not dedupe or pwl not in used):
+                    uniq.append(pw)
+                    if dedupe:
+                        used.add(pwl)
+            if uniq:
+                buckets.append(uniq)
+
+    # Wenn weniger als 3 Teilsätze Begriffe haben, große Buckets aufteilen
+    while len(buckets) < 3 and any(len(b) >= 2 for b in buckets):
+        for bi in range(len(buckets)):
+            if len(buckets[bi]) >= 2:
+                extra = buckets[bi].pop()
+                buckets.insert(bi + 1, [extra])
+                if len(buckets) >= 3:
+                    break
 
     nodes = []
-    for cl in clauses[:3]:
-        words = re.findall(r"[A-Za-zÄÖÜäöüß0-9$€%.-]+", cl)
-        core = [w for w in words if w.lower() not in STOP_WORDS and len(w) > 2]
-        nouns = [w for w in core if w[0].isupper()]
-        picked = (nouns + [w for w in core if w not in nouns]) or words
-        label = " ".join(picked[:2])[:20]
-        sub = " ".join(picked[2:4])[:22]
-        if label:
-            nodes.append((label, sub or " "))
+    for b in buckets[:3]:
+        title = b[0][:18]
+        sub = b[1][:20] if len(b) > 1 and b[1].lower() != b[0].lower() else ""
+        nodes.append((title, sub))
+
     while len(nodes) < 3:
-        idx = len(nodes)
-        fallback_words = [w for w in re.findall(r"[A-Za-zÄÖÜäöüß0-9-]+", text or "") if w.lower() not in STOP_WORDS]
-        w = fallback_words[idx % len(fallback_words)] if fallback_words else f"Punkt {idx + 1}"
-        nodes.append((w[:18], ""))
+        nodes.append((f"Punkt {len(nodes) + 1}", ""))
     return nodes[:3]
 
 
@@ -194,6 +284,8 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
     no_stamps = bool(prefs.get("noStamps"))
     no_sticky = bool(prefs.get("noStickyNotes"))
     no_hl = bool(prefs.get("noHighlighter"))
+    minimal_text = bool(prefs.get("minimalText"))
+    dedupe = bool(prefs.get("dedupeLabels", True))
     fscale = float(prefs.get("fontScale") or 1.0)
     fscale = max(0.78, min(1.35, fscale))
 
@@ -201,7 +293,8 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
     pose = ch.get("_resolved_pose") or ch.get("pose") or "standard"
     vtype = ch.get("visualType") or analyze_chapter_visual(text, ch.get("idx", 0), 1)[0]
     nums = extract_numbers(text)
-    tag = extract_topic_tag(text, label.upper())
+    tag = extract_topic_tag(text, "FAKT", max_words=1 if minimal_text else 2)
+    tag_words = {w.strip().lower() for w in tag.split("·")} if dedupe else set()
 
     if is_short:
         card_x, card_y, card_w, card_h = 44.0, 675.0, 632.0, 470.0
@@ -223,8 +316,8 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         mid2 = round((v0 + v1) * 0.52, 1)
         mid3 = round(v0 * 0.15 + v1 * 0.85, 1)
         stamp_txt = f"{pct} %" if abs(pct) >= 3 else ("RISIKO" if is_drop else "TREND")
-        title_lines = wrap_lines(text, 34, 1)
-        chart_title = swift_str(title_lines[0] if title_lines else tag)
+        short_chart = extract_concise_punchline(text, max_words=2 if minimal_text else 3, sep=" · ")
+        chart_title = swift_str(short_chart or tag)
 
         stamp_y = (card_y + card_h - 115.0) if is_drop else (card_y + 125.0)
         stamp_line = "" if no_stamps else f'    drawRubberStamp(ctx, text: "{swift_str(stamp_txt)}", center: CGPoint(x: {card_x + card_w - 140:.1f}, y: {stamp_y:.1f}), angle: -0.10, prog: clamp01((t - 1.35) / 0.35))\n'
@@ -241,7 +334,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         unitPrefix: "{swift_str(pref)}",
         unitSuffix: "{swift_str(suf)}",
         lineCol: {line_col},
-        sourceText: "{swift_str(label)}"
+        sourceText: nil
     )
 {stamp_line}    ctx.restoreGState()
     drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
@@ -250,11 +343,14 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
     elif vtype == "stat_bars":
         n0 = nums[0] if nums else {"val": 100.0, "prefix": "", "suffix": "%", "decimals": 0, "disp": "100 %"}
         val = n0["val"]
-        sub_lines = wrap_lines(text, 36 if not is_short else 28, 2)
+        punch = extract_concise_punchline(text, exclude_words=tag_words, max_words=3 if minimal_text else 5)
+        sub_lines = wrap_lines(punch, 32 if not is_short else 24, 1 if minimal_text else 2)
         s1 = swift_str(sub_lines[0] if len(sub_lines) > 0 else "")
         s2 = swift_str(sub_lines[1] if len(sub_lines) > 1 else "")
         bar_frac = max(0.18, min(0.96, (val / 100.0) if "%" in n0["suffix"] else 0.78))
-        note_l1 = swift_str(wrap_lines(nums[1]["disp"] + " Vergleich" if len(nums) > 1 else tag, 18, 1)[0] if (len(nums) > 1 or tag) else "")
+        # Sticky Note nur wenn eine echte zweite Zahl existiert & minimalText nicht aktiv ist (nie Text doppeln!)
+        show_sticky = (not no_sticky) and (not minimal_text) and len(nums) > 1 and (nums[1]["disp"] != n0["disp"])
+        sticky_code = "" if not show_sticky else f'    drawStickyNote(ctx, tag: "VERGLEICH", lines: ["{swift_str(nums[1]["disp"])}"], rect: CGRect(x: rect.maxX - 188, y: rect.maxY - 82, width: 176, height: 74), prog: clamp01((t - 0.9) / 0.45), tilt: 0.03)\n'
 
         body = f"""    drawPrintBackground(ctx)
     let p = easeOut(clamp01(t / 0.35))
@@ -275,27 +371,42 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
     let barW = max(18.0, (barTrack.width) * CGFloat({bar_frac:.3f}) * CGFloat(fillP))
     fillRounded(ctx, CGRect(x: barTrack.minX, y: barTrack.minY, width: barW, height: barTrack.height), radius: 9, fill: accentColor)
 
-    _ = drawText(ctx, "{s1}", x: rect.minX + 32, y: rect.minY + 102, size: {(26 if not is_short else 22) * fscale:.1f}, fontName: fontDisplay, color: inkBlack)
+    _ = drawText(ctx, "{s1}", x: rect.minX + 32, y: rect.minY + 102, size: {(28 if not is_short else 22) * fscale:.1f}, fontName: fontDisplay, color: inkBlack)
     _ = drawText(ctx, "{s2}", x: rect.minX + 32, y: rect.minY + 62, size: {(21 if not is_short else 18) * fscale:.1f}, fontName: fontDisplay, color: inkMuted)
     ctx.restoreGState()
-    {"" if no_sticky else f'drawStickyNote(ctx, tag: "KERNFAKT", lines: ["{note_l1}", "{swift_str(label)}"], rect: CGRect(x: rect.maxX - 188, y: rect.maxY - 82, width: 176, height: 74), prog: clamp01((t - 0.9) / 0.45), tilt: 0.03)'}
-    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+{sticky_code}    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
 
     # 3. GEGENÜBERSTELLUNG / FRAGE-DUELL (A vs B)
     elif vtype == "duel_cards":
-        parts = [q.strip() for q in re.split(r"\?|\boder\b|\bvs\.?\b|\baber\b", text, maxsplit=1, flags=re.IGNORECASE) if len(q.strip()) > 3]
+        first_sent = next((s.strip() for s in re.split(r"(?<=[.!?])\s+", text or "") if "?" in s or " oder " in s.lower()), text or "")
+        parts = [q.strip() for q in re.split(r"\?|\boder\b|\bvs\.?\b|\baber\b", first_sent, maxsplit=1, flags=re.IGNORECASE) if len(q.strip()) > 3]
         if len(parts) < 2:
-            clauses = [c.strip() for c in re.split(r"[.!?;,]+", text) if len(c.strip()) > 3]
+            clauses = [c.strip() for c in re.split(r"[.!?;,]+", first_sent) if len(c.strip()) > 3]
             if len(clauses) >= 2:
                 parts = [clauses[0], " ".join(clauses[1:])]
             else:
-                words = (text or "").split()
+                words = first_sent.split()
                 mid = max(1, len(words) // 2)
                 parts = [" ".join(words[:mid]), " ".join(words[mid:]) or "Folgen im Blick"]
-        left_raw = parts[0]
-        right_raw = parts[1]
-        l_lines = wrap_lines(left_raw, 19 if not is_short else 15, 3)
-        r_lines = wrap_lines(right_raw, 19 if not is_short else 15, 3)
+
+        def _compact_side(raw, is_q=False):
+            clean = re.split(r"[.!?]", raw)[0].strip()
+            if not minimal_text:
+                return (clean + "?") if (is_q and not clean.endswith("?")) else clean
+            s = re.sub(r"\b(tatsächlich|gerade|einfach|eigentlich|noch|im Hintergrund|überhaupt|seine|eine)\b", "", clean, flags=re.IGNORECASE)
+            s = re.sub(r"\s+", " ", s).strip(" ,.;:")
+            words = s.split()
+            if len(words) > 5:
+                s = " ".join([w for w in words if w.lower().strip("?.,") not in ("der", "die", "das")][:5])
+            s = s[:1].upper() + s[1:] if s else clean
+            if is_q and not s.endswith("?"):
+                s = s.rstrip(".!") + "?"
+            return s
+
+        left_raw = _compact_side(parts[0], is_q=("?" in first_sent and len(parts) > 0))
+        right_raw = _compact_side(parts[1], is_q=False)
+        l_lines = wrap_lines(left_raw, 21 if not is_short else 16, 4)
+        r_lines = wrap_lines(right_raw, 21 if not is_short else 16, 4)
         gap = 28.0
         half_w = (card_w - gap) * 0.5
         ly0 = card_y + 40.0
@@ -335,14 +446,16 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
 
     # 4. SYSTEM- / ABLAUF-DIAGRAMM (3 verbundene Boxen + Animierte Pfeile)
     elif vtype == "flow_diagram":
-        nodes = extract_nodes(text)
+        nodes = extract_nodes(text, dedupe=dedupe)
         box_w = (card_w - 64.0) / 3.0 if not is_short else (card_w - 40.0) / 3.0
         box_gap = 32.0 if not is_short else 20.0
-        box_h = 220.0 if not is_short else 190.0
+        show_hdr = not minimal_text
+        box_h = (255.0 if not show_hdr else 220.0) if not is_short else 195.0
         top_y = card_y + card_h - 86.0
-        box_y = top_y - box_h - 48.0
-        h_lines = wrap_lines(text, 34 if not is_short else 26, 1)
-        head_txt = swift_str(h_lines[0] if h_lines else tag)
+        box_y = (top_y - box_h - 48.0) if show_hdr else (card_y + (card_h - box_h) * 0.5)
+        node_words = {w.lower() for nt, ns in nodes for w in (nt.split() + ns.split())}
+        short_head = extract_concise_punchline(text, exclude_words=node_words if dedupe else set(), max_words=2, sep=" · ")
+        head_txt = swift_str(short_head or tag)
 
         node_blocks = []
         arrow_blocks = []
@@ -354,6 +467,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
             t1 = swift_str(tl[1] if len(tl) > 1 else nsub)
             col_name = ["accentColor", "inkBlack", "greenOk"][ni % 3]
             delay = 0.15 + ni * 0.45
+            sub_line = f'\n        _ = drawText(ctx, "{t1}", x: r{ni}.midX, y: r{ni}.midY - 26, size: {16 if not is_short else 14}, fontName: fontDisplay, color: inkMuted, centered: true)' if t1.strip() else ""
             node_blocks.append(f"""    let p{ni} = easeBack(clamp01((t - {delay:.2f}) / 0.42))
     if p{ni} > 0.01 {{
         let r{ni} = CGRect(x: {nx:.1f}, y: {ny:.1f}, width: {box_w:.1f}, height: {box_h:.1f})
@@ -361,8 +475,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         drawPaperCard(ctx, r{ni}, radius: 13, fill: paperCream, stroke: inkBlack, lw: 2.2, shadow: 10)
         fillRounded(ctx, CGRect(x: r{ni}.minX + 14, y: r{ni}.maxY - 44, width: 34, height: 28), radius: 7, fill: {col_name})
         _ = drawText(ctx, "{ni + 1}", x: r{ni}.minX + 31, y: r{ni}.maxY - 36, size: 15, fontName: fontImpact, color: paperCream, centered: true)
-        _ = drawText(ctx, "{t0}", x: r{ni}.midX, y: r{ni}.midY + 10, size: {21 if not is_short else 17}, fontName: fontDisplay, color: inkBlack, centered: true)
-        _ = drawText(ctx, "{t1}", x: r{ni}.midX, y: r{ni}.midY - 26, size: {16 if not is_short else 14}, fontName: fontDisplay, color: inkMuted, centered: true)
+        _ = drawText(ctx, "{t0}", x: r{ni}.midX, y: r{ni}.midY + {10 if t1.strip() else -4}, size: {22 if not is_short else 18}, fontName: fontDisplay, color: inkBlack, centered: true){sub_line}
         ctx.restoreGState()
     }}""")
             if ni < 2:
@@ -374,16 +487,15 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
                     f'    drawTrimArrow(ctx, from: CGPoint(x: {x_from:.1f}, y: {y_from:.1f}), to: CGPoint(x: {nx_next:.1f}, y: {ny_next:.1f}), prog: clamp01((t - {delay + 0.30:.2f}) / 0.35), color: accentColor, width: 3.2, bend: 14)'
                 )
 
-        body = f"""    drawPrintBackground(ctx)
-    let hdrR = CGRect(x: {card_x:.1f}, y: {top_y:.1f}, width: {card_w:.1f}, height: 74)
+        flow_sticky = "" if (no_sticky or minimal_text or dedupe) else f'    drawStickyNote(ctx, tag: "SYSTEM", lines: ["{swift_str(tag)}"], rect: CGRect(x: {card_x + card_w - 200:.1f}, y: {card_y:.1f}, width: 185, height: 84), prog: clamp01((t - 1.35) / 0.4), tilt: -0.025)\n'
+        hdr_swift = "" if not show_hdr else f"""    let hdrR = CGRect(x: {card_x:.1f}, y: {top_y:.1f}, width: {card_w:.1f}, height: 70)
     drawPaperCard(ctx, hdrR, radius: 12, fill: paperCream, stroke: paperEdge, lw: 1.8, shadow: 8)
-    fillRounded(ctx, CGRect(x: hdrR.minX + 18, y: hdrR.midY - 13, width: 136, height: 26), radius: 6, fill: accentColor)
-    _ = drawText(ctx, "{swift_str(label)}", x: hdrR.minX + 86, y: hdrR.midY - 6, size: 12.5, fontName: fontMono, color: paperCream, centered: true)
-    _ = drawText(ctx, "{head_txt}", x: hdrR.minX + 172, y: hdrR.midY - 8, size: {24 if not is_short else 19}, fontName: fontDisplay, color: inkBlack)
-{chr(10).join(node_blocks)}
+    _ = drawText(ctx, "{head_txt}", x: hdrR.midX, y: hdrR.midY - 8, size: {25 if not is_short else 20}, fontName: fontDisplay, color: inkBlack, centered: true)
+"""
+        body = f"""    drawPrintBackground(ctx)
+{hdr_swift}{chr(10).join(node_blocks)}
 {chr(10).join(arrow_blocks)}
-    {"" if no_sticky else f'drawStickyNote(ctx, tag: "SYSTEM", lines: ["{swift_str(tag)}"], rect: CGRect(x: {card_x + card_w - 200:.1f}, y: {card_y:.1f}, width: 185, height: 84), prog: clamp01((t - 1.35) / 0.4), tilt: -0.025)'}
-    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+{flow_sticky}    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
 
     # 5. ANIMIERTER ABONNIEREN-BUTTON MIT CURSOR-KLICK
     elif vtype == "subscribe_cta":
@@ -420,7 +532,12 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
 
     # 6. FAKTEN-KARTE MIT TEXTMARKER + STEMPEL (Standard-Visual)
     else:
-        qlines = wrap_lines(text, 34 if not is_short else 26, 4) or [label]
+        src_str = tag if dedupe else label
+        if minimal_text:
+            q_short = extract_concise_punchline(text, exclude_words=tag_words, max_words=3, sep=" · ")
+            qlines = wrap_lines(q_short or text, 28 if not is_short else 22, 2) or [tag]
+        else:
+            qlines = wrap_lines(text, 34 if not is_short else 26, 4) or [tag]
         q_arr = ", ".join(f'"{swift_str(l)}"' for l in qlines)
         hl_idx = min(1, len(qlines) - 1)
         q_stamp = "" if no_stamps else f'    drawRubberStamp(ctx, text: "FAKT", center: CGPoint(x: {card_x + card_w - 115:.1f}, y: {card_y + 76:.1f}), angle: 0.08, prog: clamp01((t - 1.10) / 0.35))\n'
@@ -429,7 +546,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         ctx,
         lines: [{q_arr}],
         highlightIdx: {hl_idx},
-        source: "{swift_str(label)}",
+        source: "{swift_str(src_str)}",
         rect: CGRect(x: {card_x:.1f}, y: {card_y:.1f}, width: {card_w:.1f}, height: {card_h:.1f}),
         prog: clamp01(t / 0.40),
         hlProg: {"0.0" if no_hl else "clamp01((t - 0.55) / 0.75)"}

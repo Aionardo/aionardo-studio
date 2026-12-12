@@ -99,6 +99,10 @@ def delete_rule_at(idx):
             cur["prefs"].pop("fontScale", None)
         if "chart" in removed or "diagramm" in removed or "fakten" in removed:
             cur["prefs"].pop("defaultVisual", None)
+        if "weniger text" in removed or "schlagworte" in removed:
+            cur["prefs"].pop("minimalText", None)
+        if "wiederholung" in removed:
+            cur["prefs"].pop("dedupeLabels", None)
         return save_rules(cur)
     return cur
 
@@ -219,8 +223,18 @@ def call_claude_opus_55(api_key, system_prompt, user_prompt):
     return _extract_json_block("\n".join(texts))
 
 
+def _generalize_rule(msg):
+    """Entfernt Kapitelnummern und konkrete 'z. B.'-Beispiele, damit Regeln immer fürs ganze Video gelten."""
+    cleaned = re.sub(r"\b(?:in\s+|bei\s+)?(?:kapitel|szene)\s*\d+\b[:,]?\s*", "", msg.strip(), flags=re.I)
+    cleaned = re.sub(r"\b(?:z\.?\s*b\.?|zum beispiel)\b.*$", "", cleaned, flags=re.I).strip(" ,.;:-")
+    cleaned = re.sub(r"^(?:sehe ich|sieht man|gibt es|ist da)\s+", "", cleaned, flags=re.I).strip()
+    if len(cleaned) < 8:
+        return ""
+    return cleaned[0].upper() + cleaned[1:] + ("." if not cleaned.endswith((".", "!", "?")) else "")
+
+
 def detect_local_feedback_and_edits(message, chapters):
-    """Erkennt Kritik/Regeln und direkte Kapitel-Befehle auch lokal ohne API-Key."""
+    """Erkennt Kritik/Regeln allgemein für alle Videos sowie direkte Kapitel-Befehle."""
     t = (message or "").strip()
     tl = t.lower()
     new_rules = []
@@ -232,8 +246,17 @@ def detect_local_feedback_and_edits(message, chapters):
             "gefällt", "gefaellt", "nicht", "kein", "keine", "nie", "immer",
             "stört", "stoert", "weg", "ohne", "zu klein", "zu groß", "zu gross",
             "lieber", "regel", "künftig", "kuenftig", "merk", "nächsten", "naechsten",
+            "viel text", "weniger text", "mal vor", "doppelt", "wiederhol", "kürzer", "kuerzer",
         )
     )
+
+    if any(w in tl for w in ("viel text", "zu viel", "weniger text", "kürzer", "kuerzer", "gar nicht angezeigt", "garnicht angezeigt", "nicht angezeigt")):
+        pref_updates["minimalText"] = True
+        new_rules.append("Weniger Text auf Grafiken & Karten (nur kurze Schlagworte statt ganzer Sätze).")
+
+    if any(w in tl for w in ("mal vor", "doppelt", "wiederhol", "zweimal", "dreimal", "mehrfach", "3 mal", "2 mal")):
+        pref_updates["dedupeLabels"] = True
+        new_rules.append("Keine Wort-Wiederholungen innerhalb einer Szene (Überschrift, Badge und Notiz müssen sich unterscheiden).")
 
     neg = any(n in tl for n in ("kein", "ohne", "weg", "nie", "entfern", "stört", "stoert", "nicht"))
     if "stempel" in tl and neg:
@@ -266,7 +289,7 @@ def detect_local_feedback_and_edits(message, chapters):
             pref_updates["defaultVisual"] = "chart_line"
             new_rules.append("Bevorzugt Kurven-Charts einsetzen, sobald Zahlen vorkommen.")
 
-    # Gezieltes Kapitel-Update per Nummer (z. B. "Kapitel 2 als Ablaufdiagramm" / "Szene 1 nachdenklich")
+    # Gezieltes Kapitel-Update nur, wenn Nutzer explizit eine Grafik/Pose für dieses Kapitel nennt
     m_ch = re.search(r"(?:kapitel|szene)\s*(\d+)", tl)
     if m_ch and chapters:
         idx = int(m_ch.group(1)) - 1
@@ -292,10 +315,9 @@ def detect_local_feedback_and_edits(message, chapters):
                 chapter_updates.append(upd)
 
     if is_feedback and not new_rules and len(t) >= 8:
-        rule_txt = t[0].upper() + t[1:]
-        if not rule_txt.endswith((".", "!", "?")):
-            rule_txt += "."
-        new_rules.append(rule_txt)
+        gen = _generalize_rule(t)
+        if gen:
+            new_rules.append(gen)
 
     return {
         "new_rules": new_rules,
@@ -372,14 +394,15 @@ def run_studio_chat(model_id, message, job_name, fmt, chapters):
         "{\n"
         '  "reply": "Kurze, freundliche deutsche Antwort an den Nutzer",\n'
         '  "new_rules": ["Klare allgemeine Regel auf Deutsch, falls dem Nutzer etwas nicht gefällt oder er sich ein Muster für künftige Videos wünscht — sonst []"],\n'
-        '  "pref_updates": {"noStamps": true/false, "noStickyNotes": true/false, "noHighlighter": true/false, "fontScale": 1.0, "defaultVisual": "chart_line|flow_diagram|stat_bars|duel_cards|quote_highlight|subscribe_cta"},\n'
+        '  "pref_updates": {"minimalText": true/false, "dedupeLabels": true/false, "noStamps": true/false, "noStickyNotes": true/false, "noHighlighter": true/false, "fontScale": 1.0, "defaultVisual": "chart_line|flow_diagram|stat_bars|duel_cards|quote_highlight|subscribe_cta"},\n'
         '  "chapter_updates": [{"idx": 0, "visualType": "...", "pose": "...", "text": "..."}],\n'
         '  "custom_swift_scenes": [{"idx": 0, "code": "import Foundation\\nimport CoreGraphics\\n\\nfunc renderScene00(_ ctx: CGContext, t: Double, dur: Double, globalT: Double, amp: Double) { ... }"}]\n'
         "}\n\n"
         "WICHTIGE REGELN:\n"
         "1. Wenn dem Nutzer IRGENDETWAS nicht gefällt oder er eine Vorgabe nennt (z. B. ‚das gefällt mir nicht‘, ‚zu viel Text‘, ‚ohne Stempel‘, ‚größere Charts‘), MUSST du daraus sofort eine präzise Regel in `new_rules` formulieren (damit sie dauerhaft in `regeln/video_regeln.md` für alle nächsten Videos landet) UND passende `pref_updates` setzen.\n"
-        "2. Wenn eine Szene individuell neu gecodet werden soll, nutze in `custom_swift_scenes` exakt den Funktionsnamen `renderScene{XX:02d}` und ausschließlich Funktionen aus der API-Referenz.\n"
-        "3. `pref_updates` nur setzen, wenn sich ein globales Präferenz-Flag ändern soll.\n\n"
+        "2. ABSTRAKT VERALLGEMEINERN: Nenne in `new_rules` NIEMALS konkrete Beispielwörter (z. B. ‚Jahrzehnt‘) oder einzelne Kapitelnummern (‚Kapitel 1‘) aus der Beschwerde des Nutzers — formuliere immer eine allgemeine Regel, die fürs ganze Video und alle nächsten Videos gilt.\n"
+        "3. Wenn eine Szene individuell neu gecodet werden soll, nutze in `custom_swift_scenes` exakt den Funktionsnamen `renderScene{XX:02d}` und ausschließlich Funktionen aus der API-Referenz.\n"
+        "4. `pref_updates` nur setzen, wenn sich ein globales Präferenz-Flag ändern soll.\n\n"
         f"BISHERIGE REGELN DES NUTZERS:\n{json.dumps(rules_state, ensure_ascii=False)}\n\n"
         f"COREGRAPHICS API-REFERENZ:\n{api_cheatsheet}"
     )
