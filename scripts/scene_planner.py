@@ -1,0 +1,417 @@
+#!/usr/bin/env python3
+"""
+Automatische Szenen-Planung & Swift/CoreGraphics Code-Erzeugung.
+Erkennt im gesprochenen Text Zahlen, Verläufe, Vergleiche, Fragen und Abläufe
+und erzeugt dazu passende animierte Diagramme, Charts, Flussgrafiken und Badges.
+"""
+import re
+
+VISUAL_LABELS = {
+    "chart_line": "Kurven-Chart",
+    "stat_bars": "Zahlen-Grafik",
+    "duel_cards": "Gegenüberstellung (A vs. B)",
+    "flow_diagram": "Ablauf-Diagramm",
+    "quote_highlight": "Fakten-Karte + Marker",
+    "subscribe_cta": "Animierter Abo-Button",
+}
+
+STOP_WORDS = {
+    "der", "die", "das", "ein", "eine", "einen", "einem", "einer", "eines", "und", "oder",
+    "doch", "aber", "wie", "man", "auf", "bei", "vor", "nach", "mit", "für", "fuer", "gegen",
+    "vom", "von", "zum", "zur", "dem", "den", "des", "ist", "sind", "war", "waren", "wird",
+    "werden", "wurde", "hat", "haben", "kann", "muss", "soll", "darf", "will", "galt", "zählt",
+    "zaehlt", "alle", "alles", "fast", "ganz", "ganzes", "heute", "noch", "schon", "sehr", "mehr",
+    "unter", "über", "ueber", "rund", "etwa", "dass", "weil", "wenn", "als", "während", "waehrend",
+    "sich", "sie", "ihr", "wir", "uns", "euch", "hier", "dort", "gerade", "einfach", "genau",
+    "stell", "dir", "mir", "dich", "mich", "ihm", "ihn", "es", "er", "mal", "lang", "immer",
+    "nie", "nur", "auch", "nicht", "kein", "keine", "keinen", "damit", "dabei", "darauf",
+    "dazu", "bevor", "obwohl", "bereits", "erstmals", "gleichzeitig", "tatsächlich", "tatsaechlich",
+    "gräbt", "graebt", "starren", "gebannt", "warten", "schauen", "vorne", "hinten", "stillen",
+}
+
+
+def swift_str(s):
+    return (
+        str(s)
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", " ")
+        .replace("\r", " ")
+        .strip()
+    )
+
+
+def wrap_lines(text, max_chars=24, max_lines=3):
+    words = (text or "").split()
+    if not words:
+        return []
+    lines = []
+    cur = []
+    for w in words:
+        cand = " ".join(cur + [w])
+        if len(cand) <= max_chars or not cur:
+            cur.append(w)
+        else:
+            lines.append(" ".join(cur))
+            cur = [w]
+            if len(lines) >= max_lines:
+                cur = []
+                break
+    if cur and len(lines) < max_lines:
+        lines.append(" ".join(cur))
+    used = sum(len(l.split()) for l in lines)
+    if len(words) > used and lines:
+        lines[-1] = lines[-1][:max(1, max_chars - 1)].rstrip(".,;:") + "…"
+    return lines
+
+
+def extract_numbers(text):
+    """Findet Zahlen samt Einheit ($, €, %, Mrd., Mio.) in Lesereihenfolge."""
+    pat = re.compile(
+        r"(\d+(?:[.,]\d+)?)\s*(%|prozent|€|euro|\$|dollar|milliarden|mrd\.?|millionen|mio\.?)?",
+        re.IGNORECASE,
+    )
+    hits = []
+    for m in pat.finditer(text or ""):
+        raw_num = m.group(1)
+        unit_raw = (m.group(2) or "").lower()
+        # Tausenderpunkt vs Dezimalkomma sauber unterscheiden
+        if "," in raw_num and "." not in raw_num:
+            val = float(raw_num.replace(",", "."))
+        elif re.match(r"^\d{1,3}(?:\.\d{3})+$", raw_num):
+            val = float(raw_num.replace(".", ""))
+        else:
+            val = float(raw_num.replace(",", "."))
+
+        prefix, suffix = "", ""
+        if unit_raw in ("$", "dollar"):
+            prefix = "$"
+        elif unit_raw in ("€", "euro"):
+            suffix = " €"
+        elif unit_raw in ("%", "prozent"):
+            suffix = " %"
+        elif unit_raw.startswith("mrd") or unit_raw == "milliarden":
+            suffix = " Mrd."
+        elif unit_raw.startswith("mio") or unit_raw == "millionen":
+            suffix = " Mio."
+
+        disp = raw_num + (f" {suffix.strip()}" if suffix.strip() in ("Mrd.", "Mio.") else suffix)
+        if prefix:
+            disp = f"{prefix}{raw_num}"
+        hits.append({
+            "val": val,
+            "raw": raw_num,
+            "disp": disp.strip(),
+            "prefix": prefix,
+            "suffix": suffix,
+            "decimals": 1 if ("," in raw_num and not suffix.startswith(" %")) else 0,
+        })
+    return hits
+
+
+def extract_topic_tag(text, fallback="ANALYSE"):
+    words = re.findall(r"[A-Za-zÄÖÜäöüß0-9-]+", text or "")
+    picks = [w for w in words if len(w) > 3 and w.lower() not in STOP_WORDS and not w.isdigit()]
+    # Bevorzuge konkrete Nomen / Markennamen (großgeschrieben) vor allgemeinen Wörtern
+    nouns = [w for w in picks if w[0].isupper()]
+    chosen = nouns[:2] if len(nouns) >= 2 else (nouns + [w for w in picks if w not in nouns])[:2]
+    if chosen:
+        return " · ".join(p.upper() for p in chosen)[:26]
+    return fallback
+
+
+def extract_nodes(text):
+    """Zerlegt einen Absatz in 3 kompakte Knoten-Titel für Diagramme."""
+    clauses = [c.strip() for c in re.split(r"[.!?;]+", text or "") if len(c.strip()) > 3]
+    if len(clauses) < 3:
+        clauses = [c.strip() for c in re.split(r"[,:.!?]+", text or "") if len(c.strip()) > 3]
+
+    nodes = []
+    for cl in clauses[:3]:
+        words = re.findall(r"[A-Za-zÄÖÜäöüß0-9$€%.-]+", cl)
+        core = [w for w in words if w.lower() not in STOP_WORDS and len(w) > 2]
+        nouns = [w for w in core if w[0].isupper()]
+        picked = (nouns + [w for w in core if w not in nouns]) or words
+        label = " ".join(picked[:2])[:20]
+        sub = " ".join(picked[2:4])[:22]
+        if label:
+            nodes.append((label, sub or " "))
+    while len(nodes) < 3:
+        idx = len(nodes)
+        fallback_words = [w for w in re.findall(r"[A-Za-zÄÖÜäöüß0-9-]+", text or "") if w.lower() not in STOP_WORDS]
+        w = fallback_words[idx % len(fallback_words)] if fallback_words else f"Punkt {idx + 1}"
+        nodes.append((w[:18], ""))
+    return nodes[:3]
+
+
+def analyze_chapter_visual(text, idx=0, total=1):
+    t = (text or "").lower()
+    nums = extract_numbers(text)
+
+    # Verlauf wenn zwei Zahlen mit gleicher/vergleichbarer Einheit vorkommen (z. B. 408$ -> 273$)
+    same_unit = len(nums) >= 2 and (nums[0]["prefix"] == nums[1]["prefix"]) and (nums[0]["suffix"] == nums[1]["suffix"])
+    if same_unit or (len(nums) >= 2 and any(w in t for w in ("stürzt", "stuerzt", "fiel", "stieg", "hoch", "tief", "von ", "auf "))):
+        return "chart_line", f"Kurven-Chart ({nums[0]['disp']} → {nums[1]['disp']})"
+
+    if len(nums) >= 1:
+        return "stat_bars", f"Zahlen-Grafik ({nums[0]['disp']})"
+
+    if "?" in t or any(w in t for w in (" oder ", " vs", "statt ")):
+        return "duel_cards", "Gegenüberstellung (A vs. B)"
+
+    if any(w in t for w in ("abonnier", "abo ", "glocke", "unterstütz", "unterstuetz")):
+        return "subscribe_cta", "Animierter Abo-Button"
+
+    if any(w in t for w in ("während ", "doch ", "schritt", "tunnel", "mauer", "festung", "geld", "kette", "system", "vertrag", "gericht")) or idx % 2 == 0:
+        return "flow_diagram", "Ablauf-Diagramm"
+
+    return "quote_highlight", "Fakten-Karte + Marker"
+
+
+def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
+    text = ch.get("text") or label
+    pose = ch.get("_resolved_pose") or ch.get("pose") or "standard"
+    vtype = ch.get("visualType") or analyze_chapter_visual(text, ch.get("idx", 0), 1)[0]
+    nums = extract_numbers(text)
+    tag = extract_topic_tag(text, label.upper())
+
+    if is_short:
+        card_x, card_y, card_w, card_h = 44.0, 675.0, 632.0, 470.0
+        bottom_y = 36
+    else:
+        card_x, card_y, card_w, card_h = 56.0, 118.0, 756.0, 486.0
+        bottom_y = 44
+
+    # 1. KURVEN-CHART (z. B. 408 Dollar -> 273 Dollar / Verlauf)
+    if vtype == "chart_line":
+        v0 = nums[0]["val"] if len(nums) >= 1 else 100.0
+        v1 = nums[1]["val"] if len(nums) >= 2 else v0 * 0.72
+        pref = nums[0]["prefix"] if nums else ""
+        suf = nums[0]["suffix"] if nums else ""
+        is_drop = v1 < v0
+        pct = int(round(((v1 - v0) / v0) * 100)) if v0 else 0
+        line_col = "redMarker" if is_drop else "greenOk"
+        mid1 = round(v0 * 0.94 + v1 * 0.06, 1)
+        mid2 = round((v0 + v1) * 0.52, 1)
+        mid3 = round(v0 * 0.15 + v1 * 0.85, 1)
+        stamp_txt = f"{pct} %" if abs(pct) >= 3 else ("RISIKO" if is_drop else "TREND")
+        title_lines = wrap_lines(text, 34, 1)
+        chart_title = swift_str(title_lines[0] if title_lines else tag)
+
+        stamp_y = (card_y + card_h - 115.0) if is_drop else (card_y + 125.0)
+
+        body = f"""    drawPrintBackground(ctx)
+    let p = easeOut(clamp01(t / 0.35))
+    ctx.saveGState(); ctx.setAlpha(CGFloat(p))
+    drawLineChart(
+        ctx,
+        title: "{chart_title}",
+        points: [("Start", {v0:.2f}), ("Phase 1", {mid1:.2f}), ("Mitte", {mid2:.2f}), ("Bruch", {mid3:.2f}), ("Aktuell", {v1:.2f})],
+        rect: CGRect(x: {card_x:.1f}, y: {card_y:.1f}, width: {card_w:.1f}, height: {card_h:.1f}),
+        prog: clamp01((t - 0.15) / 1.55),
+        unitPrefix: "{swift_str(pref)}",
+        unitSuffix: "{swift_str(suf)}",
+        lineCol: {line_col},
+        sourceText: "{swift_str(label)}"
+    )
+    drawRubberStamp(ctx, text: "{swift_str(stamp_txt)}", center: CGPoint(x: {card_x + card_w - 140:.1f}, y: {stamp_y:.1f}), angle: -0.10, prog: clamp01((t - 1.35) / 0.35))
+    ctx.restoreGState()
+    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+
+    # 2. GROSSE ZAHLEN-GRAFIK + BALKEN (z. B. 90 %, 1,2 Mrd.)
+    elif vtype == "stat_bars":
+        n0 = nums[0] if nums else {"val": 100.0, "prefix": "", "suffix": "%", "decimals": 0, "disp": "100 %"}
+        val = n0["val"]
+        sub_lines = wrap_lines(text, 36 if not is_short else 28, 2)
+        s1 = swift_str(sub_lines[0] if len(sub_lines) > 0 else "")
+        s2 = swift_str(sub_lines[1] if len(sub_lines) > 1 else "")
+        bar_frac = max(0.18, min(0.96, (val / 100.0) if "%" in n0["suffix"] else 0.78))
+        note_l1 = swift_str(wrap_lines(nums[1]["disp"] + " Vergleich" if len(nums) > 1 else tag, 18, 1)[0] if (len(nums) > 1 or tag) else "")
+
+        body = f"""    drawPrintBackground(ctx)
+    let p = easeOut(clamp01(t / 0.35))
+    let rect = CGRect(x: {card_x:.1f}, y: {card_y:.1f}, width: {card_w:.1f}, height: {card_h:.1f})
+    ctx.saveGState(); ctx.setAlpha(CGFloat(p))
+    drawPaperCard(ctx, rect, radius: 16, fill: paperCream, stroke: inkBlack, lw: 2.4, shadow: 12)
+    fillRounded(ctx, CGRect(x: rect.minX + 26, y: rect.maxY - 56, width: 250, height: 32), radius: 8, fill: accentColor)
+    _ = drawText(ctx, "{swift_str(tag)}", x: rect.minX + 151, y: rect.maxY - 46, size: 14, fontName: fontMono, color: paperCream, centered: true)
+
+    let hlRect = CGRect(x: rect.minX + 32, y: rect.midY + 24, width: rect.width - 140, height: 84)
+    drawHighlighter(ctx, hlRect, prog: clamp01((t - 0.25) / 0.55), color: yellowSticky, alpha: 0.56)
+    _ = drawAnimatedCounter(ctx, from: 0.0, to: {val:.2f}, prefix: "{swift_str(n0['prefix'])}", suffix: "{swift_str(n0['suffix'])}", decimals: {n0['decimals']}, prog: clamp01((t - 0.15) / 1.15), x: rect.minX + 42, y: rect.midY + 38, size: {84 if not is_short else 68}, fontName: fontImpact, color: inkBlack)
+
+    // Animierter Balken
+    let barTrack = CGRect(x: rect.minX + 32, y: rect.midY - 36, width: rect.width - 64, height: 28)
+    fillRounded(ctx, barTrack, radius: 9, fill: bgDark.copy(alpha: 0.45), stroke: paperEdge, lw: 1.2)
+    let fillP = easeOut(clamp01((t - 0.35) / 1.0))
+    let barW = max(18.0, (barTrack.width) * CGFloat({bar_frac:.3f}) * CGFloat(fillP))
+    fillRounded(ctx, CGRect(x: barTrack.minX, y: barTrack.minY, width: barW, height: barTrack.height), radius: 9, fill: accentColor)
+
+    _ = drawText(ctx, "{s1}", x: rect.minX + 32, y: rect.minY + 102, size: {26 if not is_short else 22}, fontName: fontDisplay, color: inkBlack)
+    _ = drawText(ctx, "{s2}", x: rect.minX + 32, y: rect.minY + 62, size: {21 if not is_short else 18}, fontName: fontDisplay, color: inkMuted)
+    ctx.restoreGState()
+    drawStickyNote(ctx, tag: "KERNFAKT", lines: ["{note_l1}", "{swift_str(label)}"], rect: CGRect(x: rect.maxX - 188, y: rect.maxY - 82, width: 176, height: 74), prog: clamp01((t - 0.9) / 0.45), tilt: 0.03)
+    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+
+    # 3. GEGENÜBERSTELLUNG / FRAGE-DUELL (A vs B)
+    elif vtype == "duel_cards":
+        parts = [q.strip() for q in re.split(r"\?|\boder\b|\bvs\.?\b|\baber\b", text, maxsplit=1, flags=re.IGNORECASE) if len(q.strip()) > 3]
+        if len(parts) < 2:
+            clauses = [c.strip() for c in re.split(r"[.!?;,]+", text) if len(c.strip()) > 3]
+            if len(clauses) >= 2:
+                parts = [clauses[0], " ".join(clauses[1:])]
+            else:
+                words = (text or "").split()
+                mid = max(1, len(words) // 2)
+                parts = [" ".join(words[:mid]), " ".join(words[mid:]) or "Folgen im Blick"]
+        left_raw = parts[0]
+        right_raw = parts[1]
+        l_lines = wrap_lines(left_raw, 19 if not is_short else 15, 3)
+        r_lines = wrap_lines(right_raw, 19 if not is_short else 15, 3)
+        gap = 28.0
+        half_w = (card_w - gap) * 0.5
+        ly0 = card_y + 40.0
+        lh = card_h - 60.0
+
+        def lines_swift(arr, x_expr, base_y_expr):
+            out = []
+            for li, ln in enumerate(arr):
+                out.append(f'    _ = drawText(ctx, "{swift_str(ln)}", x: {x_expr}, y: {base_y_expr} - {li * 32:.1f}, size: {22 if not is_short else 19}, fontName: fontDisplay, color: inkBlack)')
+            return "\n".join(out)
+
+        l_code = lines_swift(l_lines, f"{card_x + 22:.1f}", f"{ly0 + lh - 110:.1f}")
+        r_code = lines_swift(r_lines, f"{card_x + half_w + gap + 22:.1f}", f"{ly0 + lh - 110:.1f}")
+
+        body = f"""    drawPrintBackground(ctx)
+    let pL = easeBack(clamp01((t - 0.10) / 0.45))
+    let pR = easeBack(clamp01((t - 0.55) / 0.45))
+    let rL = CGRect(x: {card_x:.1f}, y: {ly0:.1f}, width: {half_w:.1f}, height: {lh:.1f})
+    let rR = CGRect(x: {card_x + half_w + gap:.1f}, y: {ly0:.1f}, width: {half_w:.1f}, height: {lh:.1f})
+
+    ctx.saveGState(); ctx.setAlpha(CGFloat(clamp01(pL)))
+    drawPaperCard(ctx, rL, radius: 14, fill: paperCream, stroke: redMarker, lw: 2.4, shadow: 10)
+    fillRounded(ctx, CGRect(x: rL.minX + 16, y: rL.maxY - 50, width: rL.width - 32, height: 32), radius: 7, fill: redMarker)
+    _ = drawText(ctx, "RISIKO / FRAGE", x: rL.midX, y: rL.maxY - 40, size: 13, fontName: fontMono, color: paperCream, centered: true)
+{l_code}
+    ctx.restoreGState()
+
+    ctx.saveGState(); ctx.setAlpha(CGFloat(clamp01(pR)))
+    drawPaperCard(ctx, rR, radius: 14, fill: paperCream, stroke: greenOk, lw: 2.4, shadow: 10)
+    fillRounded(ctx, CGRect(x: rR.minX + 16, y: rR.maxY - 50, width: rR.width - 32, height: 32), radius: 7, fill: greenOk)
+    _ = drawText(ctx, "GEGENTHESE", x: rR.midX, y: rR.maxY - 40, size: 13, fontName: fontMono, color: paperCream, centered: true)
+{r_code}
+    ctx.restoreGState()
+
+    drawWordPopBadge(ctx, text: "VS ?", center: CGPoint(x: {card_x + card_w * 0.5:.1f}, y: {ly0 + lh * 0.5:.1f}), globalT: globalT, cue: 0.75, fill: yellowSticky, textColor: inkBlack, size: 18)
+    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+
+    # 4. SYSTEM- / ABLAUF-DIAGRAMM (3 verbundene Boxen + Animierte Pfeile)
+    elif vtype == "flow_diagram":
+        nodes = extract_nodes(text)
+        box_w = (card_w - 64.0) / 3.0 if not is_short else (card_w - 40.0) / 3.0
+        box_gap = 32.0 if not is_short else 20.0
+        box_h = 220.0 if not is_short else 190.0
+        top_y = card_y + card_h - 86.0
+        box_y = top_y - box_h - 48.0
+        h_lines = wrap_lines(text, 34 if not is_short else 26, 1)
+        head_txt = swift_str(h_lines[0] if h_lines else tag)
+
+        node_blocks = []
+        arrow_blocks = []
+        for ni, (ntitle, nsub) in enumerate(nodes):
+            nx = card_x + ni * (box_w + box_gap)
+            ny = box_y + (26.0 if ni == 1 else 0.0)
+            tl = wrap_lines(ntitle, 14 if not is_short else 11, 2)
+            t0 = swift_str(tl[0] if tl else f"Schritt {ni+1}")
+            t1 = swift_str(tl[1] if len(tl) > 1 else nsub)
+            col_name = ["accentColor", "inkBlack", "greenOk"][ni % 3]
+            delay = 0.15 + ni * 0.45
+            node_blocks.append(f"""    let p{ni} = easeBack(clamp01((t - {delay:.2f}) / 0.42))
+    if p{ni} > 0.01 {{
+        let r{ni} = CGRect(x: {nx:.1f}, y: {ny:.1f}, width: {box_w:.1f}, height: {box_h:.1f})
+        ctx.saveGState(); ctx.setAlpha(CGFloat(clamp01(p{ni})))
+        drawPaperCard(ctx, r{ni}, radius: 13, fill: paperCream, stroke: inkBlack, lw: 2.2, shadow: 10)
+        fillRounded(ctx, CGRect(x: r{ni}.minX + 14, y: r{ni}.maxY - 44, width: 34, height: 28), radius: 7, fill: {col_name})
+        _ = drawText(ctx, "{ni + 1}", x: r{ni}.minX + 31, y: r{ni}.maxY - 36, size: 15, fontName: fontImpact, color: paperCream, centered: true)
+        _ = drawText(ctx, "{t0}", x: r{ni}.midX, y: r{ni}.midY + 10, size: {21 if not is_short else 17}, fontName: fontDisplay, color: inkBlack, centered: true)
+        _ = drawText(ctx, "{t1}", x: r{ni}.midX, y: r{ni}.midY - 26, size: {16 if not is_short else 14}, fontName: fontDisplay, color: inkMuted, centered: true)
+        ctx.restoreGState()
+    }}""")
+            if ni < 2:
+                x_from = nx + box_w + 2.0
+                y_from = ny + box_h * 0.5
+                nx_next = card_x + (ni + 1) * (box_w + box_gap) - 2.0
+                ny_next = (box_y + (26.0 if (ni + 1) == 1 else 0.0)) + box_h * 0.5
+                arrow_blocks.append(
+                    f'    drawTrimArrow(ctx, from: CGPoint(x: {x_from:.1f}, y: {y_from:.1f}), to: CGPoint(x: {nx_next:.1f}, y: {ny_next:.1f}), prog: clamp01((t - {delay + 0.30:.2f}) / 0.35), color: accentColor, width: 3.2, bend: 14)'
+                )
+
+        body = f"""    drawPrintBackground(ctx)
+    let hdrR = CGRect(x: {card_x:.1f}, y: {top_y:.1f}, width: {card_w:.1f}, height: 74)
+    drawPaperCard(ctx, hdrR, radius: 12, fill: paperCream, stroke: paperEdge, lw: 1.8, shadow: 8)
+    fillRounded(ctx, CGRect(x: hdrR.minX + 18, y: hdrR.midY - 13, width: 136, height: 26), radius: 6, fill: accentColor)
+    _ = drawText(ctx, "{swift_str(label)}", x: hdrR.minX + 86, y: hdrR.midY - 6, size: 12.5, fontName: fontMono, color: paperCream, centered: true)
+    _ = drawText(ctx, "{head_txt}", x: hdrR.minX + 172, y: hdrR.midY - 8, size: {24 if not is_short else 19}, fontName: fontDisplay, color: inkBlack)
+{chr(10).join(node_blocks)}
+{chr(10).join(arrow_blocks)}
+    drawStickyNote(ctx, tag: "SYSTEM", lines: ["{swift_str(tag)}"], rect: CGRect(x: {card_x + card_w - 200:.1f}, y: {card_y:.1f}, width: 185, height: 84), prog: clamp01((t - 1.35) / 0.4), tilt: -0.025)
+    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+
+    # 5. ANIMIERTER ABONNIEREN-BUTTON MIT CURSOR-KLICK
+    elif vtype == "subscribe_cta":
+        sub_lines = wrap_lines(text, 34 if not is_short else 26, 2)
+        s1 = swift_str(sub_lines[0] if sub_lines else "Danke für deine Unterstützung!")
+        s2 = swift_str(sub_lines[1] if len(sub_lines) > 1 else "")
+        body = f"""    drawPrintBackground(ctx)
+    let rect = CGRect(x: {card_x:.1f}, y: {card_y:.1f}, width: {card_w:.1f}, height: {card_h:.1f})
+    let p = easeOut(clamp01(t / 0.35))
+    ctx.saveGState(); ctx.setAlpha(CGFloat(p))
+    drawPaperCard(ctx, rect, radius: 16, fill: paperCream, stroke: inkBlack, lw: 2.4, shadow: 12)
+    _ = drawText(ctx, "{s1}", x: rect.midX, y: rect.maxY - 96, size: {28 if not is_short else 22}, fontName: fontDisplay, color: inkBlack, centered: true)
+    _ = drawText(ctx, "{s2}", x: rect.midX, y: rect.maxY - 140, size: {22 if not is_short else 18}, fontName: fontDisplay, color: inkMuted, centered: true)
+
+    let clicked = t >= 1.15
+    let btnCol = clicked ? greenOk : redMarker
+    let btnTxt = clicked ? "✓ ABONNIERT" : "ABONNIEREN"
+    let btnR = CGRect(x: rect.midX - 155, y: rect.midY - 60, width: 310, height: 74)
+    let bounce = clicked ? CGFloat(1.0 + 0.08 * sin(clamp01((t - 1.15) / 0.25) * .pi)) : 1.0
+    ctx.saveGState()
+    ctx.translateBy(x: btnR.midX, y: btnR.midY); ctx.scaleBy(x: bounce, y: bounce)
+    fillRounded(ctx, CGRect(x: -155, y: -37, width: 310, height: 74), radius: 16, fill: btnCol, stroke: inkBlack, lw: 2.2)
+    _ = drawText(ctx, btnTxt, x: 0, y: -12, size: 28, fontName: fontImpact, color: paperCream, centered: true)
+    ctx.restoreGState()
+
+    if clicked {{
+        drawAccentBurst(ctx, x: btnR.maxX + 26, y: btnR.maxY - 10, scale: CGFloat(easeBack((t - 1.15) / 0.35)), globalT: globalT)
+    }}
+    let curP = easeInOut(clamp01((t - 0.35) / 0.70))
+    let curPos = CGPoint(x: lerp(rect.minX + 80, btnR.midX + 40, curP), y: lerp(rect.minY + 40, btnR.midY - 10, curP))
+    drawCursor(ctx, pos: curPos, clickProg: clicked ? clamp01((t - 1.15) / 0.25) : 0.0)
+    ctx.restoreGState()
+    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+
+    # 6. FAKTEN-KARTE MIT TEXTMARKER + STEMPEL (Standard-Visual)
+    else:
+        qlines = wrap_lines(text, 34 if not is_short else 26, 4) or [label]
+        q_arr = ", ".join(f'"{swift_str(l)}"' for l in qlines)
+        hl_idx = min(1, len(qlines) - 1)
+        body = f"""    drawPrintBackground(ctx)
+    drawQuoteHighlightCard(
+        ctx,
+        lines: [{q_arr}],
+        highlightIdx: {hl_idx},
+        source: "{swift_str(label)}",
+        rect: CGRect(x: {card_x:.1f}, y: {card_y:.1f}, width: {card_w:.1f}, height: {card_h:.1f}),
+        prog: clamp01(t / 0.40),
+        hlProg: clamp01((t - 0.55) / 0.75)
+    )
+    drawRubberStamp(ctx, text: "FAKT", center: CGPoint(x: {card_x + card_w - 115:.1f}, y: {card_y + 76:.1f}), angle: 0.08, prog: clamp01((t - 1.10) / 0.35))
+    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+
+    return f"""import Foundation
+import CoreGraphics
+
+func renderScene{pad}(_ ctx: CGContext, t: Double, dur: Double, globalT: Double, amp: Double) {{
+{body}
+}}
+"""

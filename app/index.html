@@ -810,6 +810,17 @@
         timeSpan.className = 'sb-time';
         timeSpan.textContent = `Kapitel ${idx + 1} · ${fmtSec(ch.start)} – ${fmtSec(ch.end)}`;
 
+        const vSel = document.createElement('select');
+        vSel.className = 'sb-pose-select';
+        ((STATE && STATE.status && STATE.status.visualTypes) || []).forEach(v => {
+          const op = document.createElement('option');
+          op.value = v.id;
+          op.textContent = `Grafik: ${v.label}`;
+          if (v.id === ch.visualType) op.selected = true;
+          vSel.appendChild(op);
+        });
+        vSel.onchange = () => { STORYBOARD[idx].visualType = vSel.value; };
+
         const sel = document.createElement('select');
         sel.className = 'sb-pose-select';
         opts.forEach(o => {
@@ -824,8 +835,13 @@
           renderStoryboard();
         };
 
+        const ctrls = document.createElement('div');
+        ctrls.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+        ctrls.appendChild(vSel);
+        ctrls.appendChild(sel);
+
         top.appendChild(timeSpan);
-        top.appendChild(sel);
+        top.appendChild(ctrls);
 
         const ta = document.createElement('textarea');
         ta.className = 'sb-text';

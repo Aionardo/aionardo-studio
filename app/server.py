@@ -23,6 +23,9 @@ import webbrowser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
+if os.path.join(ROOT, "scripts") not in sys.path:
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import scene_planner
 PORT = int(os.environ.get("STUDIO_PORT", "4755"))
 SAFE_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 SAFE_POSE_RE = re.compile(r"^[a-z0-9_]{1,32}$")
@@ -335,6 +338,7 @@ def get_system_status():
         "drawThings": probe_draw_things(),
         "higgsfieldCli": bool(find_higgsfield()),
         "poseLabels": POSE_LABELS,
+        "visualTypes": [{"id": k, "label": v} for k, v in scene_planner.VISUAL_LABELS.items()],
         "theme": theme,
         "poses": poses if has_brand else [],
         "poseSlots": [
@@ -583,6 +587,7 @@ def build_chapters_for_job(jdir, job_name):
     total = len(srt_chapters)
     for i, (st, en, raw_txt) in enumerate(srt_chapters):
         pose_id, reason = suggest_pose_for_text(raw_txt, i, total)
+        vtype, vlabel = scene_planner.analyze_chapter_visual(raw_txt, i, total)
         chapters.append({
             "idx": i,
             "start": round(st, 2),
@@ -592,6 +597,8 @@ def build_chapters_for_job(jdir, job_name):
             "poseLabel": pose_label(pose_id),
             "reason": reason,
             "hasPose": pose_id in avail,
+            "visualType": vtype,
+            "visualLabel": vlabel,
         })
     return chapters
 
@@ -616,14 +623,10 @@ def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
     for i, ch in enumerate(chapters):
         st = float(ch.get("start", 0.0))
         en = float(ch.get("end", st + 5.0))
-        raw_txt = str(ch.get("text") or pretty_name)
         req_pose = str(ch.get("pose") or fallback_pose).strip().lower()
         pose = req_pose if req_pose in avail_poses else fallback_pose
 
         pad = f"{i:02d}"
-        line1, line2 = wrap_two_lines(raw_txt, max_chars=24 if not is_short else 18)
-        if not line1:
-            line1 = pretty_name
         label = f"KAPITEL {i + 1}/{total}" if total > 1 else pretty_name
         ch_defs.append(
             f'        Chapter(start: {st:.2f}, end: {en:.2f}, title: "{swift_str(label)}", transitionOut: "whip_left")'
@@ -634,42 +637,10 @@ def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
         ch_h = heights[i % len(heights)]
         cx = cxs[i % len(cxs)]
 
-        if is_short:
-            scene_code = f"""import Foundation
-import CoreGraphics
-
-func renderScene{pad}(_ ctx: CGContext, t: Double, dur: Double, globalT: Double, amp: Double) {{
-    drawPrintBackground(ctx)
-    let p = easeOut(clamp01(t / 0.4))
-    ctx.saveGState(); ctx.setAlpha(CGFloat(p))
-    drawPaperCard(ctx, CGRect(x: 52, y: 760, width: 616, height: 340), radius: 14, fill: paperCream, stroke: inkBlack, lw: 2.2, shadow: 10)
-    drawAccentBurst(ctx, x: 110, y: 1044, scale: CGFloat(easeBack(t / 0.45)), globalT: globalT)
-    _ = drawText(ctx, "{swift_str(label)}", x: 152, y: 1035, size: 17, fontName: fontMono, color: accentColor)
-    let w = drawText(ctx, "{swift_str(line1)}", x: 96, y: 940, size: 42, fontName: fontDisplay, color: inkBlack)
-    drawRedUnderline(ctx, x0: 96, x1: 96 + min(w, 520), y: 924, prog: (t - 0.5) / 0.6)
-    _ = drawText(ctx, "{swift_str(line2)}", x: 96, y: 842, size: 32, fontName: fontDisplay, color: inkMuted)
-    ctx.restoreGState()
-    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: 42, height: {ch_h}, globalT: globalT, beatT: t)
-}}
-"""
-        else:
-            scene_code = f"""import Foundation
-import CoreGraphics
-
-func renderScene{pad}(_ ctx: CGContext, t: Double, dur: Double, globalT: Double, amp: Double) {{
-    drawPrintBackground(ctx)
-    let p = easeOut(clamp01(t / 0.4))
-    ctx.saveGState(); ctx.setAlpha(CGFloat(p))
-    drawPaperCard(ctx, CGRect(x: 84, y: 184, width: 710, height: 340), radius: 14, fill: paperCream, stroke: inkBlack, lw: 2.2, shadow: 10)
-    drawAccentBurst(ctx, x: 152, y: 462, scale: CGFloat(easeBack(t / 0.45)), globalT: globalT)
-    _ = drawText(ctx, "{swift_str(label)}", x: 196, y: 453, size: 17, fontName: fontMono, color: accentColor)
-    let w = drawText(ctx, "{swift_str(line1)}", x: 128, y: 356, size: 44, fontName: fontDisplay, color: inkBlack)
-    drawRedUnderline(ctx, x0: 128, x1: 128 + min(w, 600), y: 338, prog: (t - 0.5) / 0.6)
-    _ = drawText(ctx, "{swift_str(line2)}", x: 128, y: 268, size: 32, fontName: fontDisplay, color: inkMuted)
-    ctx.restoreGState()
-    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: 44, height: {ch_h}, globalT: globalT, beatT: t)
-}}
-"""
+        ch_copy = dict(ch)
+        ch_copy["idx"] = i
+        ch_copy["_resolved_pose"] = pose
+        scene_code = scene_planner.generate_swift_scene(pad, label, ch_copy, is_short, cx, ch_h)
         open(os.path.join(scenes_dir, f"Scene{pad}_Auto.swift"), "w", encoding="utf-8").write(scene_code)
 
     tl_code = f"""import Foundation

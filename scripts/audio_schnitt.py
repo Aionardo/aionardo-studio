@@ -26,8 +26,10 @@ Macht in dieser Reihenfolge:
   Gesprochene Sätze werden NIE automatisch wegen Abweichung vom Skript gestrichen.
 Ergebnis: jobs/<job>/voice_orig.wav, voice.wav, audio.m4a, cache/amp_24fps.bin, transcript*, schnitt.json.
 """
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, re, shutil, subprocess, sys
 import numpy as np
+
+FFMPEG = shutil.which("ffmpeg") or ("/opt/homebrew/bin/ffmpeg" if os.path.isfile("/opt/homebrew/bin/ffmpeg") else "ffmpeg")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ap = argparse.ArgumentParser()
@@ -58,7 +60,7 @@ EQ = "equalizer=f=320:t=q:w=1.2:g=-3,equalizer=f=4000:t=q:w=1.0:g=2.5,highshelf=
 MODEL = "mlx-community/whisper-large-v3-turbo"
 
 def load(p, ch=2, sr=SR):
-    raw = subprocess.run(["ffmpeg", "-nostdin", "-i", p, "-f", "f32le", "-ac", str(ch), "-ar", str(sr), "-"], capture_output=True).stdout
+    raw = subprocess.run([FFMPEG, "-nostdin", "-i", p, "-f", "f32le", "-ac", str(ch), "-ar", str(sr), "-"], capture_output=True).stdout
     x = np.frombuffer(raw, dtype=np.float32)
     return x.reshape(-1, ch) if ch > 1 else x
 
@@ -67,7 +69,7 @@ def db_frames(mono, hop):
 
 # 1. Mastern
 orig = os.path.join(JD, "voice_orig.wav")
-subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", a.inp, "-ar", str(SR), orig], capture_output=True, check=True)
+subprocess.run([FFMPEG, "-nostdin", "-y", "-i", a.inp, "-ar", str(SR), orig], capture_output=True, check=True)
 floor = np.percentile(db_frames(load(orig, 1), 2048), 5)
 mast = os.path.join(JD, "cache/voice_mastered.wav")
 cmd = [sys.executable, os.path.join(ROOT, "scripts/ton.py"), orig, mast, "--eq", EQ]
@@ -168,10 +170,20 @@ for k, b in enumerate(blocks):
         final.append(b); tight.append(k in a.naht)
 if a.naht: print(f"   NAHT eng nach Block(en) {sorted(a.naht)}")
 
-# 4. Gleiche Pausen + Raumklang (ruhigste 2 s ohne Sprache)
-fr = db_frames(st.mean(1), 4800); w = 20
-qi = min(range(len(fr) - w), key=lambda i: fr[i:i + w].max() if fr[i:i + w].max() > -100 else 1e9)
-room = st[qi * 4800:(qi + w) * 4800].copy()
+# 4. Gleiche Pausen + echter Raumklang OHNE Sprache (falls keine >=0.3s-Stille: sauberes -68 dBFS Komfortrauschen)
+fr = db_frames(st.mean(1), 4800)
+room_limit = min(-38.0, floor + 10.0)
+room = None
+for w in (20, 10, 5, 3):
+    if len(fr) <= w:
+        continue
+    cands = [i for i in range(len(fr) - w) if -100.0 < fr[i:i + w].max() <= room_limit]
+    if cands:
+        qi = min(cands, key=lambda i: fr[i:i + w].mean())
+        room = st[qi * 4800:(qi + w) * 4800].copy()
+        break
+if room is None:
+    room = np.random.default_rng(0).normal(0.0, 10.0 ** (-68.0 / 20.0), (int(0.5 * SR), 2)).astype(np.float32)
 def tone(sec):
     n = int(sec * SR); return np.tile(room, (n // len(room) + 1, 1))[:n].copy()
 f = int(0.012 * SR); r = np.linspace(0, 1, f)[:, None]
@@ -182,14 +194,14 @@ for k, (s, e) in enumerate(final):
 out = np.concatenate(parts)
 voice = os.path.join(JD, "voice.wav")
 def save(x, p):
-    subprocess.run(["ffmpeg", "-nostdin", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-c:a", "pcm_s24le", p], input=x.astype(np.float32).tobytes(), capture_output=True, check=True)
+    subprocess.run([FFMPEG, "-nostdin", "-y", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-i", "-", "-c:a", "pcm_s24le", p], input=x.astype(np.float32).tobytes(), capture_output=True, check=True)
 base = os.path.join(JD, "cache/voice_tempo_1_0.wav"); save(out, base)
 room_db = 20 * np.log10(np.sqrt((room ** 2).mean()) + 1e-9)
 print(f"4 SCHNITT: {len(st) / SR:.1f}s -> {len(out) / SR:.1f}s, {len(drop)} Fehlstart(s) + {len(tails)} halbe(r) Doppler entfernt, Raumklang {room_db:.1f} dBFS")
 
 # 4b. Tempo + Limiter (AAC überschießt ~0,5 dB → Grenze 0,80 ≈ -1,9 dBFS), dann lange Pausen kürzen
 af = (f"atempo={a.tempo}," if abs(a.tempo - 1) > 1e-3 else "") + "alimiter=limit=0.80:level=disabled"
-out = np.frombuffer(subprocess.run(["ffmpeg", "-nostdin", "-i", base, "-af", af, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
+out = np.frombuffer(subprocess.run([FFMPEG, "-nostdin", "-i", base, "-af", af, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
                     capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).copy()
 pause_thresh = min(-34.0, max(-48.0, room_db + 4.0))
 n_cut = 0
@@ -293,10 +305,10 @@ for b in blocks_srt:
         h, m, s = l[1].split(" --> ")[0].replace(",", ".").split(":")
         if int(h) * 3600 + int(m) * 60 + float(s) < (W2[-1]["s"] + 0.01 if W2 else speech_end): ok.append(l)
 open(os.path.join(JD, "transcript.srt"), "w").write("\n\n".join("\n".join([str(n + 1)] + l[1:]) for n, l in enumerate(ok)) + "\n")
-gaps = subprocess.run(["ffmpeg", "-nostdin", "-i", voice, "-af", "silencedetect=noise=-50dB:d=0.15", "-f", "null", "-"], capture_output=True, text=True).stderr
+gaps = subprocess.run([FFMPEG, "-nostdin", "-i", voice, "-af", "silencedetect=noise=-50dB:d=0.15", "-f", "null", "-"], capture_output=True, text=True).stderr
 g = [float(d) for st_, d in zip(re.findall(r"silence_start: ([0-9.]+)", gaps), re.findall(r"silence_duration: ([0-9.]+)", gaps)) if 0.5 < float(st_) < speech_end - 0.3]
-pk = re.findall(r"Peak:\s+(-?[0-9.]+)", subprocess.run(["ffmpeg", "-nostdin", "-i", os.path.join(JD, "audio.m4a"), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr)
-lu = re.findall(r"I:\s+(-?[0-9.]+) LUFS", subprocess.run(["ffmpeg", "-nostdin", "-i", os.path.join(JD, "audio.m4a"), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr)
+pk = re.findall(r"Peak:\s+(-?[0-9.]+)", subprocess.run([FFMPEG, "-nostdin", "-i", os.path.join(JD, "audio.m4a"), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr)
+lu = re.findall(r"I:\s+(-?[0-9.]+) LUFS", subprocess.run([FFMPEG, "-nostdin", "-i", os.path.join(JD, "audio.m4a"), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr)
 print(f"5 FERTIG: {len(W2)} Wörter ({len(W) - len(W2)} erfundene am Ende gelöscht) · Pausen {min(g):.2f}–{max(g):.2f} s" if g else "5 FERTIG")
 print(f"   audio.m4a: {len(out) / SR:.1f} s · {lu[-1] if lu else '?'} LUFS · Spitze {pk[-1] if pk else '?'} dBFS" + ("  !! über -1 dBFS" if pk and float(pk[-1]) > -1 else ""))
 print("   Jetzt Pflicht: audio.m4a dem Nutzer zum Anhören geben, erst nach seinem OK Szenen bauen.")
