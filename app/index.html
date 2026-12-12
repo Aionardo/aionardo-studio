@@ -476,6 +476,18 @@
       }
     });
 
+    async function safeJson(res) {
+      const txt = await res.text();
+      try {
+        return JSON.parse(txt);
+      } catch (_) {
+        if (res.status === 404) {
+          return { ok: false, message: 'Im Hintergrund läuft noch eine ältere Studio-Version. Bitte einmal auf „Studio starten.command“ doppelklicken und die Seite neu laden.' };
+        }
+        return { ok: false, message: `Server-Fehler (${res.status}). Bitte Studio einmal neu starten.` };
+      }
+    }
+
     function cleanName(fname) {
       return fname.replace(/\.[^.]+$/, '').toLowerCase()
         .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
@@ -546,16 +558,23 @@
       const name = document.getElementById('onbName').value.trim() || 'Mein Kanal';
       const accent = ONB_AUTO_ACCENT ? 'auto' : document.getElementById('onbColorPicker').value;
       const url = `/api/setup-brand?name=${encodeURIComponent(name)}&preset=${encodeURIComponent(ONB_PRESET)}&accent=${encodeURIComponent(accent)}&filename=${encodeURIComponent(ONB_FILE.name)}`;
-      const res = await fetch(url, { method: 'POST', body: ONB_FILE });
-      const data = await res.json();
-      busy.classList.add('hidden');
-      if (!res.ok || !data.ok) {
+      try {
+        const res = await fetch(url, { method: 'POST', body: ONB_FILE });
+        const data = await safeJson(res);
+        busy.classList.add('hidden');
+        if (!res.ok || !data.ok) {
+          btn.disabled = false;
+          err.textContent = data.message || 'Einrichtung fehlgeschlagen.';
+          err.classList.remove('hidden');
+          return;
+        }
+        await refreshState();
+      } catch (_) {
+        busy.classList.add('hidden');
         btn.disabled = false;
-        err.textContent = data.message || 'Einrichtung fehlgeschlagen.';
+        err.textContent = 'Verbindung zum Studio fehlgeschlagen. Bitte einmal neu starten.';
         err.classList.remove('hidden');
-        return;
       }
-      await refreshState();
     }
 
     function renderOnbPresets() {
@@ -787,15 +806,21 @@
       document.getElementById('progressFill').style.width = '15%';
 
       const url = `/api/analyze-audio?job=${encodeURIComponent(job)}&format=${encodeURIComponent(FORMAT)}&filename=${encodeURIComponent(file.name)}`;
-      const res = await fetch(url, { method: 'POST', body: file });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
+      try {
+        const res = await fetch(url, { method: 'POST', body: file });
+        const data = await safeJson(res);
+        if (!res.ok || !data.ok) {
+          document.getElementById('progressWrap').classList.add('hidden');
+          document.getElementById('errorBox').textContent = data.message || 'Analyse fehlgeschlagen.';
+          document.getElementById('errorBox').classList.remove('hidden');
+          return;
+        }
+        if (!POLL) POLL = setInterval(pollTask, 700);
+      } catch (_) {
         document.getElementById('progressWrap').classList.add('hidden');
-        document.getElementById('errorBox').textContent = data.message || 'Analyse fehlgeschlagen.';
+        document.getElementById('errorBox').textContent = 'Verbindung zum Studio unterbrochen. Bitte „Studio starten.command“ einmal neu starten.';
         document.getElementById('errorBox').classList.remove('hidden');
-        return;
       }
-      if (!POLL) POLL = setInterval(pollTask, 700);
     }
 
     async function buildReviewedVideo() {
@@ -807,24 +832,31 @@
       document.getElementById('progressText').textContent = 'Video wird mit deinen Szenen gebaut…';
       document.getElementById('progressFill').style.width = '25%';
 
-      const res = await fetch('/api/build-video', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          job: ACTIVE_JOB,
-          format: FORMAT,
-          chapters: STORYBOARD,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
+      try {
+        const res = await fetch('/api/build-video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            job: ACTIVE_JOB,
+            format: FORMAT,
+            chapters: STORYBOARD,
+          }),
+        });
+        const data = await safeJson(res);
+        if (!res.ok || !data.ok) {
+          document.getElementById('buildVideoBtn').disabled = false;
+          document.getElementById('progressWrap').classList.add('hidden');
+          document.getElementById('errorBox').textContent = data.message || 'Video-Bau fehlgeschlagen.';
+          document.getElementById('errorBox').classList.remove('hidden');
+          return;
+        }
+        if (!POLL) POLL = setInterval(pollTask, 700);
+      } catch (_) {
         document.getElementById('buildVideoBtn').disabled = false;
         document.getElementById('progressWrap').classList.add('hidden');
-        document.getElementById('errorBox').textContent = data.message || 'Video-Bau fehlgeschlagen.';
+        document.getElementById('errorBox').textContent = 'Verbindung zum Studio unterbrochen. Bitte „Studio starten.command“ einmal neu starten.';
         document.getElementById('errorBox').classList.remove('hidden');
-        return;
       }
-      if (!POLL) POLL = setInterval(pollTask, 700);
     }
 
     function applyTask(task) {

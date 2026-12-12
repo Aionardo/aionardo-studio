@@ -67,10 +67,16 @@ run_menu() {
   esac
 }
 
+start_app() {
+  pkill -f "$ROOT/app/server.py" >/dev/null 2>&1 || true
+  sleep 0.2
+  local py_run="${PY:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
+  exec "$py_run" "$ROOT/app/server.py" "$@"
+}
+
 CMD="${1:-}"
 if [[ -z "$CMD" ]]; then
-  PY_RUN="${PY:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
-  exec "$PY_RUN" "$ROOT/app/server.py"
+  start_app
 fi
 shift || true
 
@@ -79,8 +85,7 @@ case "$CMD" in
     if [[ -t 0 ]]; then run_menu; else usage; fi
     ;;
   app|ui)
-    PY_RUN="${PY:-$(command -v python3 || echo /opt/homebrew/bin/python3)}"
-    exec "$PY_RUN" "$ROOT/app/server.py" "$@"
+    start_app "$@"
     ;;
   setup)
     exec bash "$ROOT/setup.sh" "$@"
