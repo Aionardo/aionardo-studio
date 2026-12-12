@@ -239,6 +239,29 @@
       margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface);
       border: 1px solid var(--border); font-size: 13px; line-height: 1.45; color: var(--ink);
     }
+    .chat-card { margin-top: 20px; padding: 22px 24px; }
+    .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .chat-head h2 { margin: 0; font-size: 17px; }
+    .chat-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .chat-feed {
+      margin-top: 14px; max-height: 270px; overflow-y: auto; display: flex; flex-direction: column;
+      gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .chat-msg { max-width: 88%; padding: 10px 13px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+    .chat-msg.user { align-self: flex-end; background: var(--bg); border: 1px solid var(--border); }
+    .chat-msg.ai { align-self: flex-start; background: var(--card); border: 1px solid var(--border); }
+    .chat-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+    .rule-badge {
+      font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      background: #E9F3EC; color: #2D6641; border: 1px solid #C6E0CF;
+    }
+    .chat-input-row { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; }
+    .chat-input-row textarea { flex: 1 1 auto; resize: vertical; min-height: 46px; }
+    .rule-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-size: 14px;
+    }
+    .dot.warn-dot { background: #C26B27; }
     .error-msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #FCECE8; color: #8E2B18; font-size: 14px; }
     .hidden { display: none !important; }
     @media (max-width: 560px) {
@@ -336,9 +359,64 @@
       </div>
     </div>
 
+    <!-- Unteres Chatfeld: Video direkt anpassen & Kritik automatisch als Regel speichern -->
+    <div id="chatCard" class="card chat-card hidden">
+      <div class="chat-head">
+        <h2>Video anpassen (Chat &amp; Regeln)</h2>
+        <div class="chat-tools">
+          <div class="seg" id="aiModelSeg">
+            <button id="mGemini" class="active" type="button" onclick="setAiModel('gemini-4-neon')">Gemini Neon</button>
+            <button id="mClaude" type="button" onclick="setAiModel('claude-opus-5-5')">Claude Opus 5.5</button>
+          </div>
+          <button id="rulesPillBtn" class="ghost-btn" type="button" onclick="openRulesModal()">0 Regeln</button>
+          <button id="keysPillBtn" class="ghost-btn" type="button" onclick="openKeysModal()"><span id="keyDot" class="dot warn-dot"></span>API-Key</button>
+        </div>
+      </div>
+
+      <div id="chatFeed" class="chat-feed hidden"></div>
+
+      <div class="chat-input-row">
+        <textarea id="chatInput" rows="2" placeholder="Sag, was am Video geändert werden soll oder was dir nicht gefällt (z. B. ‚Kapitel 2 als Diagramm‘ oder ‚Keine roten Stempel mehr‘)…" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); sendChat();}"></textarea>
+        <button id="chatSendBtn" class="accent-sm-btn" style="padding:12px 18px;" type="button" onclick="sendChat()">Senden</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px;">
+        Feedback &amp; Wünsche werden automatisch in <code>regeln/video_regeln.md</code> gespeichert und auf alle nächsten Videos angewendet.
+      </div>
+    </div>
+
     <div id="recentWrap" class="recent hidden">
       <div class="recent-title">Letzte fertige Videos</div>
       <div id="recentList" class="recent-list"></div>
+    </div>
+  </div>
+
+  <!-- Regeln-Fenster -->
+  <div id="rulesModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeRulesModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>Gespeicherte Video-Regeln</h2>
+          <div style="font-size:13px;color:var(--muted);margin-top:3px;">Werden in <code>regeln/video_regeln.md</code> gesichert und bei jedem nächsten Video automatisch beachtet.</div>
+        </div>
+        <button class="sec-btn" type="button" onclick="closeRulesModal()">Schließen</button>
+      </div>
+      <div id="rulesList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- API-Key-Fenster (nur lokal & privat gespeichert) -->
+  <div id="keysModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeKeysModal()">
+    <div class="modal-card" style="max-width:500px;">
+      <div class="modal-head">
+        <h2>API-Schlüssel (nur lokal)</h2>
+        <button class="sec-btn" type="button" onclick="closeKeysModal()">Schließen</button>
+      </div>
+      <p class="card-lead" style="margin-bottom:14px;">Schlüssel werden ausschließlich lokal in <code>brand/ai_keys.json</code> gespeichert und nie auf GitHub hochgeladen.</p>
+      <label class="field-label" for="geminiKeyInput" style="margin-top:0;">Google Gemini API Key (für Gemini Neon)</label>
+      <input id="geminiKeyInput" type="password" placeholder="AIza…" style="width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink);" />
+      <label class="field-label" for="anthropicKeyInput">Anthropic API Key (für Claude Opus 5.5)</label>
+      <input id="anthropicKeyInput" type="password" placeholder="sk-ant-…" style="width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink);" />
+      <button class="main-btn" type="button" onclick="saveApiKeys()">Schlüssel lokal speichern</button>
     </div>
   </div>
 
@@ -513,6 +591,7 @@
     let HF_TARGET_POSE = '';
     let SB_VER = Date.now();
     let ACTIVE_RESULT_JOB = '';
+    let AI_MODEL = 'gemini-4-neon';
     let POLL = null;
 
     window.addEventListener('dragover', e => e.preventDefault());
@@ -726,7 +805,9 @@
 
       document.getElementById('onboardingCard').classList.toggle('hidden', st.hasBrand);
       document.getElementById('studioCard').classList.toggle('hidden', !st.hasBrand);
+      document.getElementById('chatCard').classList.toggle('hidden', !st.hasBrand);
 
+      if (st.hasBrand) updateChatHeader(st);
       if (!st.hasBrand) renderOnbPresets();
 
       const jobs = st.hasBrand ? (data.jobs || []) : [];
@@ -739,7 +820,7 @@
           const b = document.createElement('button');
           b.className = 'recent-chip';
           b.textContent = j.name;
-          b.onclick = () => showResult(j.name);
+          b.onclick = () => loadJobIntoStudio(j.name);
           rl.appendChild(b);
         });
       } else {
@@ -821,6 +902,7 @@
         });
         vSel.onchange = () => {
           STORYBOARD[idx].visualType = vSel.value;
+          delete STORYBOARD[idx].customSwift;
           refreshScenePreview(idx);
         };
 
@@ -835,6 +917,7 @@
         });
         sel.onchange = () => {
           STORYBOARD[idx].pose = sel.value;
+          delete STORYBOARD[idx].customSwift;
           renderStoryboard();
           refreshScenePreview(idx);
         };
@@ -852,6 +935,7 @@
         ta.value = ch.text || '';
         ta.onchange = () => {
           STORYBOARD[idx].text = ta.value;
+          delete STORYBOARD[idx].customSwift;
           refreshScenePreview(idx);
         };
 
@@ -1205,6 +1289,175 @@
       const v = document.getElementById('resultVideo');
       v.src = `/media/job?job=${encodeURIComponent(job)}&kind=final&t=${Date.now()}`;
       rw.classList.remove('hidden');
+    }
+
+    async function loadJobIntoStudio(job) {
+      ACTIVE_JOB = job;
+      document.getElementById('jobName').value = job;
+      showResult(job);
+      try {
+        const res = await fetch(`/api/job-storyboard?job=${encodeURIComponent(job)}`);
+        const data = await safeJson(res);
+        if (res.ok && data.chapters && data.chapters.length) {
+          FORMAT = data.format || '16:9';
+          setFormat(FORMAT);
+          SB_VER = Date.now();
+          STORYBOARD = data.chapters;
+          renderStoryboard();
+        }
+      } catch (_) {}
+    }
+
+    function setAiModel(m) {
+      AI_MODEL = m;
+      document.getElementById('mGemini').classList.toggle('active', m === 'gemini-4-neon');
+      document.getElementById('mClaude').classList.toggle('active', m === 'claude-opus-5-5');
+      if (STATE && STATE.status) updateChatHeader(STATE.status);
+    }
+
+    function updateChatHeader(st) {
+      const rules = st.rules || [];
+      document.getElementById('rulesPillBtn').textContent = `${rules.length} Regel${rules.length === 1 ? '' : 'n'}`;
+      const ai = st.ai || {};
+      const ok = AI_MODEL.includes('claude') ? ai.anthropicConfigured : ai.geminiConfigured;
+      const dot = document.getElementById('keyDot');
+      dot.classList.toggle('warn-dot', !ok);
+    }
+
+    function appendChatMsg(role, text, savedRules = [], updatedCount = 0) {
+      const feed = document.getElementById('chatFeed');
+      feed.classList.remove('hidden');
+      const div = document.createElement('div');
+      div.className = 'chat-msg ' + role;
+      const p = document.createElement('div');
+      p.textContent = text;
+      div.appendChild(p);
+      if ((savedRules && savedRules.length) || updatedCount > 0) {
+        const badges = document.createElement('div');
+        badges.className = 'chat-badges';
+        (savedRules || []).forEach(r => {
+          const sp = document.createElement('span');
+          sp.className = 'rule-badge';
+          sp.textContent = `✓ Regel gespeichert: ${r}`;
+          badges.appendChild(sp);
+        });
+        if (updatedCount > 0) {
+          const sp = document.createElement('span');
+          sp.className = 'rule-badge';
+          sp.textContent = `${updatedCount} Szene${updatedCount === 1 ? '' : 'n'} live aktualisiert`;
+          badges.appendChild(sp);
+        }
+        div.appendChild(badges);
+      }
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById('chatInput');
+      const btn = document.getElementById('chatSendBtn');
+      const msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = '';
+      appendChatMsg('user', msg);
+      btn.disabled = true;
+      btn.textContent = '…';
+      try {
+        const res = await fetch('/api/ai-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: AI_MODEL,
+            message: msg,
+            job: ACTIVE_JOB,
+            format: FORMAT,
+            chapters: STORYBOARD,
+          }),
+        });
+        const data = await safeJson(res);
+        if (!res.ok || !data.ok) {
+          appendChatMsg('ai', data.message || 'Anfrage fehlgeschlagen.');
+        } else {
+          if (data.chapters && data.chapters.length) {
+            SB_VER = Date.now();
+            STORYBOARD = data.chapters;
+            renderStoryboard();
+          }
+          appendChatMsg('ai', data.reply || 'Übernommen.', data.savedRules || [], (data.updatedIdxs || []).length);
+          await refreshState();
+        }
+      } catch (_) {
+        appendChatMsg('ai', 'Verbindung fehlgeschlagen. Bitte prüfe, ob das Studio läuft.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Senden';
+      }
+    }
+
+    function openRulesModal() {
+      renderRulesList();
+      document.getElementById('rulesModal').classList.remove('hidden');
+    }
+
+    function closeRulesModal() {
+      document.getElementById('rulesModal').classList.add('hidden');
+    }
+
+    function renderRulesList() {
+      const box = document.getElementById('rulesList');
+      const rules = (STATE && STATE.status && STATE.status.rules) || [];
+      if (!rules.length) {
+        box.innerHTML = '<div style="font-size:14px;color:var(--muted);">Noch keine Regeln gespeichert. Schreibe einfach unten in den Chat, was dir nicht gefällt oder was künftig anders sein soll.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      rules.forEach((r, idx) => {
+        const row = document.createElement('div');
+        row.className = 'rule-item';
+        row.innerHTML = `<span>${r}</span>`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'mini-btn';
+        del.style.flex = '0 0 auto';
+        del.textContent = 'Entfernen';
+        del.onclick = () => deleteRule(idx);
+        row.appendChild(del);
+        box.appendChild(row);
+      });
+    }
+
+    async function deleteRule(idx) {
+      await fetch('/api/delete-rule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idx, job: ACTIVE_JOB, format: FORMAT, chapters: STORYBOARD }),
+      });
+      SB_VER = Date.now();
+      await refreshState();
+      renderRulesList();
+    }
+
+    function openKeysModal() {
+      document.getElementById('keysModal').classList.remove('hidden');
+    }
+
+    function closeKeysModal() {
+      document.getElementById('keysModal').classList.add('hidden');
+    }
+
+    async function saveApiKeys() {
+      const g = document.getElementById('geminiKeyInput').value.trim();
+      const a = document.getElementById('anthropicKeyInput').value.trim();
+      const payload = {};
+      if (g) payload.gemini = g;
+      if (a) payload.anthropic = a;
+      await fetch('/api/save-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      closeKeysModal();
+      await refreshState();
     }
 
     function resetForm() {

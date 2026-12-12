@@ -25,6 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if os.path.join(ROOT, "scripts") not in sys.path:
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import ai_studio
 import scene_planner
 PORT = int(os.environ.get("STUDIO_PORT", "4755"))
 SAFE_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
@@ -337,6 +338,9 @@ def get_system_status():
         "hasBrand": has_brand,
         "drawThings": probe_draw_things(),
         "higgsfieldCli": bool(find_higgsfield()),
+        "ai": ai_studio.key_status(),
+        "rules": ai_studio.load_rules()["rules"],
+        "prefs": ai_studio.load_rules()["prefs"],
         "poseLabels": POSE_LABELS,
         "visualTypes": [{"id": k, "label": v} for k, v in scene_planner.VISUAL_LABELS.items()],
         "theme": theme,
@@ -607,8 +611,13 @@ def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
     pretty_name = job_name.replace("-", " ").replace("_", " ").strip().title()
     scenes_dir = os.path.join(jdir, "scenes")
     os.makedirs(scenes_dir, exist_ok=True)
+    keep_custom = {
+        f"Scene{i:02d}_Auto.swift"
+        for i, ch in enumerate(chapters)
+        if ch.get("customSwift") and os.path.isfile(os.path.join(scenes_dir, f"Scene{i:02d}_Auto.swift"))
+    }
     for old in os.listdir(scenes_dir):
-        if old.endswith(".swift"):
+        if old.endswith(".swift") and old not in keep_custom:
             os.remove(os.path.join(scenes_dir, old))
 
     avail_poses = list_active_poses()
@@ -637,11 +646,12 @@ def write_scenes_from_chapters(jdir, job_name, fmt, chapters):
         ch_h = heights[i % len(heights)]
         cx = cxs[i % len(cxs)]
 
-        ch_copy = dict(ch)
-        ch_copy["idx"] = i
-        ch_copy["_resolved_pose"] = pose
-        scene_code = scene_planner.generate_swift_scene(pad, label, ch_copy, is_short, cx, ch_h)
-        open(os.path.join(scenes_dir, f"Scene{pad}_Auto.swift"), "w", encoding="utf-8").write(scene_code)
+        if f"Scene{pad}_Auto.swift" not in keep_custom:
+            ch_copy = dict(ch)
+            ch_copy["idx"] = i
+            ch_copy["_resolved_pose"] = pose
+            scene_code = scene_planner.generate_swift_scene(pad, label, ch_copy, is_short, cx, ch_h)
+            open(os.path.join(scenes_dir, f"Scene{pad}_Auto.swift"), "w", encoding="utf-8").write(scene_code)
 
     tl_code = f"""import Foundation
 import CoreGraphics
@@ -771,6 +781,7 @@ def start_analyze_audio(job_name, fmt, raw_audio_path):
             clean_and_transcribe(job_name, raw_audio_path, py, env)
             set_task("Szenen & gecodete Grafik-Vorschauen werden gerendert…", 85)
             chapters = build_chapters_for_job(jdir, job_name)
+            chapters = ai_studio.apply_rules_to_new_chapters(chapters, fmt)
             render_storyboard_previews(jdir, job_name, fmt, chapters, env)
             with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
                 json.dump(chapters, f, indent=2, ensure_ascii=False)
@@ -987,6 +998,24 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         if p == "/api/task":
             with TASK_LOCK:
                 return self.send_json(dict(CURRENT_TASK))
+        if p == "/api/job-storyboard":
+            job = qs.get("job", [""])[0]
+            if not SAFE_NAME_RE.match(job):
+                return self.send_error(400)
+            jdir = os.path.join(ROOT, "jobs", job)
+            sb_path = os.path.join(jdir, "storyboard.json")
+            chapters = []
+            if os.path.isfile(sb_path):
+                try:
+                    chapters = json.load(open(sb_path, encoding="utf-8"))
+                except Exception:
+                    chapters = []
+            elif os.path.isfile(os.path.join(jdir, "audio.m4a")):
+                chapters = build_chapters_for_job(jdir, job)
+            fmt = "9:16" if os.path.isfile(os.path.join(jdir, "format.env")) else "16:9"
+            if chapters and not os.path.isfile(os.path.join(jdir, "cache/sb_00.png")):
+                render_storyboard_previews(jdir, job, fmt, chapters, build_env())
+            return self.send_json({"ok": True, "job": job, "format": fmt, "chapters": chapters})
         if p == "/media/job":
             job = qs.get("job", [""])[0]
             kind = qs.get("kind", [""])[0]
@@ -1262,6 +1291,101 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             with TASK_LOCK:
                 CURRENT_TASK["storyboard"] = chapters
             return self.send_json({"ok": True, "idx": idx})
+
+        if p == "/api/save-keys":
+            data = self.read_json_body()
+            res = ai_studio.save_api_keys(
+                gemini_key=data.get("gemini"),
+                anthropic_key=data.get("anthropic"),
+            )
+            return self.send_json({"ok": True, "ai": ai_studio.key_status(), **res})
+
+        if p == "/api/delete-rule":
+            data = self.read_json_body()
+            idx = int(data.get("idx", -1))
+            updated = ai_studio.delete_rule_at(idx)
+            job = (data.get("job") or "").strip()
+            fmt = data.get("format") or "16:9"
+            chapters = data.get("chapters") or []
+            if SAFE_NAME_RE.match(job) and chapters and os.path.isdir(os.path.join(ROOT, "jobs", job)):
+                render_storyboard_previews(os.path.join(ROOT, "jobs", job), job, fmt, chapters, build_env())
+            return self.send_json({"ok": True, "rules": updated["rules"], "prefs": updated["prefs"]})
+
+        if p == "/api/ai-chat":
+            data = self.read_json_body()
+            model_id = (data.get("model") or "gemini-4-neon").strip()
+            message = (data.get("message") or "").strip()
+            job = (data.get("job") or "").strip()
+            fmt = data.get("format") or "16:9"
+            chapters = list(data.get("chapters") or [])
+            if not message:
+                return self.send_json({"ok": False, "message": "Bitte gib zuerst eine Nachricht ein."}, 400)
+
+            res = ai_studio.run_studio_chat(model_id, message, job, fmt, chapters)
+            if not res.get("ok"):
+                return self.send_json(res, 400)
+
+            changed_idxs = set()
+            avail = set(list_active_poses())
+            for upd in res.get("chapterUpdates") or []:
+                cidx = int(upd.get("idx", -1))
+                if 0 <= cidx < len(chapters):
+                    if upd.get("pose") and SAFE_POSE_RE.match(str(upd["pose"])):
+                        chapters[cidx]["pose"] = str(upd["pose"])
+                        chapters[cidx]["poseLabel"] = pose_label(chapters[cidx]["pose"])
+                        chapters[cidx]["hasPose"] = chapters[cidx]["pose"] in avail
+                    if upd.get("visualType") in scene_planner.VISUAL_LABELS:
+                        chapters[cidx]["visualType"] = upd["visualType"]
+                        chapters[cidx]["visualLabel"] = scene_planner.VISUAL_LABELS[upd["visualType"]]
+                        chapters[cidx].pop("customSwift", None)
+                    if upd.get("text"):
+                        chapters[cidx]["text"] = str(upd["text"])
+                        chapters[cidx].pop("customSwift", None)
+                    changed_idxs.add(cidx)
+
+            pref_changed = bool(res.get("prefUpdates"))
+            jdir = os.path.join(ROOT, "jobs", job) if (job and SAFE_NAME_RE.match(job)) else ""
+            if jdir and os.path.isdir(jdir) and chapters:
+                env = build_env()
+                if pref_changed:
+                    render_storyboard_previews(jdir, job, fmt, chapters, env)
+                    changed_idxs = set(range(len(chapters)))
+                elif changed_idxs:
+                    for ci in changed_idxs:
+                        render_storyboard_previews(jdir, job, fmt, chapters, env, only_idx=ci)
+
+                custom_scenes = res.get("customSwiftScenes") or []
+                if custom_scenes:
+                    ok_sw, c_idxs, sw_err = ai_studio.apply_custom_swift_safely(jdir, custom_scenes)
+                    if ok_sw:
+                        render_sh = os.path.join(ROOT, "editorial/render.sh")
+                        cache_dir = os.path.join(jdir, "cache")
+                        for ci in c_idxs:
+                            ch = next((c for c in chapters if int(c.get("idx", -1)) == ci), None)
+                            if ch:
+                                ch["customSwift"] = True
+                                t_s = round(min(max(ch["start"] + 0.3, ch["end"] - 0.12), ch["start"] + 1.85), 2)
+                                subprocess.run(["bash", render_sh, job, "frame", f"{t_s:.2f}", os.path.join(cache_dir, f"sb_{ci:02d}.png")], cwd=ROOT, env=env, capture_output=True)
+                            changed_idxs.add(ci)
+                    else:
+                        res["reply"] += f"\n(Hinweis: Eine manuelle Code-Anpassung hatte einen Syntaxfehler und wurde sicher verworfen.)"
+
+                with open(os.path.join(jdir, "storyboard.json"), "w", encoding="utf-8") as f:
+                    json.dump(chapters, f, indent=2, ensure_ascii=False)
+                with TASK_LOCK:
+                    CURRENT_TASK["storyboard"] = chapters
+
+            return self.send_json({
+                "ok": True,
+                "mode": res.get("mode"),
+                "reply": res.get("reply"),
+                "savedRules": res.get("savedRules") or [],
+                "rules": res.get("rules") or [],
+                "prefs": res.get("prefs") or {},
+                "chapters": chapters,
+                "updatedIdxs": sorted(changed_idxs),
+                "needsRebuild": bool(changed_idxs),
+            })
 
         if p == "/api/build-video":
             data = self.read_json_body()

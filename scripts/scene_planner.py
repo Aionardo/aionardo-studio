@@ -4,7 +4,23 @@ Automatische Szenen-Planung & Swift/CoreGraphics Code-Erzeugung.
 Erkennt im gesprochenen Text Zahlen, Verläufe, Vergleiche, Fragen und Abläufe
 und erzeugt dazu passende animierte Diagramme, Charts, Flussgrafiken und Badges.
 """
+import json
+import os
 import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RULES_JSON = os.path.join(ROOT, "regeln", "regeln.json")
+
+
+def load_user_prefs():
+    if os.path.isfile(RULES_JSON):
+        try:
+            d = json.load(open(RULES_JSON, encoding="utf-8"))
+            if isinstance(d, dict):
+                return dict(d.get("prefs") or {})
+        except Exception:
+            pass
+    return {}
 
 VISUAL_LABELS = {
     "chart_line": "Kurven-Chart",
@@ -145,8 +161,12 @@ def extract_nodes(text):
 
 
 def analyze_chapter_visual(text, idx=0, total=1):
+    prefs = load_user_prefs()
     t = (text or "").lower()
     nums = extract_numbers(text)
+
+    if any(w in t for w in ("abonnier", "abo ", "glocke", "unterstütz", "unterstuetz")) and "?" not in t:
+        return "subscribe_cta", "Animierter Abo-Button"
 
     # Verlauf wenn zwei Zahlen mit gleicher/vergleichbarer Einheit vorkommen (z. B. 408$ -> 273$)
     same_unit = len(nums) >= 2 and (nums[0]["prefix"] == nums[1]["prefix"]) and (nums[0]["suffix"] == nums[1]["suffix"])
@@ -159,8 +179,9 @@ def analyze_chapter_visual(text, idx=0, total=1):
     if "?" in t or any(w in t for w in (" oder ", " vs", "statt ")):
         return "duel_cards", "Gegenüberstellung (A vs. B)"
 
-    if any(w in t for w in ("abonnier", "abo ", "glocke", "unterstütz", "unterstuetz")):
-        return "subscribe_cta", "Animierter Abo-Button"
+    pref_def = prefs.get("defaultVisual")
+    if pref_def in VISUAL_LABELS:
+        return pref_def, VISUAL_LABELS[pref_def]
 
     if any(w in t for w in ("während ", "doch ", "schritt", "tunnel", "mauer", "festung", "geld", "kette", "system", "vertrag", "gericht")) or idx % 2 == 0:
         return "flow_diagram", "Ablauf-Diagramm"
@@ -169,6 +190,13 @@ def analyze_chapter_visual(text, idx=0, total=1):
 
 
 def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
+    prefs = load_user_prefs()
+    no_stamps = bool(prefs.get("noStamps"))
+    no_sticky = bool(prefs.get("noStickyNotes"))
+    no_hl = bool(prefs.get("noHighlighter"))
+    fscale = float(prefs.get("fontScale") or 1.0)
+    fscale = max(0.78, min(1.35, fscale))
+
     text = ch.get("text") or label
     pose = ch.get("_resolved_pose") or ch.get("pose") or "standard"
     vtype = ch.get("visualType") or analyze_chapter_visual(text, ch.get("idx", 0), 1)[0]
@@ -199,6 +227,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         chart_title = swift_str(title_lines[0] if title_lines else tag)
 
         stamp_y = (card_y + card_h - 115.0) if is_drop else (card_y + 125.0)
+        stamp_line = "" if no_stamps else f'    drawRubberStamp(ctx, text: "{swift_str(stamp_txt)}", center: CGPoint(x: {card_x + card_w - 140:.1f}, y: {stamp_y:.1f}), angle: -0.10, prog: clamp01((t - 1.35) / 0.35))\n'
 
         body = f"""    drawPrintBackground(ctx)
     let p = easeOut(clamp01(t / 0.35))
@@ -214,8 +243,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         lineCol: {line_col},
         sourceText: "{swift_str(label)}"
     )
-    drawRubberStamp(ctx, text: "{swift_str(stamp_txt)}", center: CGPoint(x: {card_x + card_w - 140:.1f}, y: {stamp_y:.1f}), angle: -0.10, prog: clamp01((t - 1.35) / 0.35))
-    ctx.restoreGState()
+{stamp_line}    ctx.restoreGState()
     drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
 
     # 2. GROSSE ZAHLEN-GRAFIK + BALKEN (z. B. 90 %, 1,2 Mrd.)
@@ -237,8 +265,8 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
     _ = drawText(ctx, "{swift_str(tag)}", x: rect.minX + 151, y: rect.maxY - 46, size: 14, fontName: fontMono, color: paperCream, centered: true)
 
     let hlRect = CGRect(x: rect.minX + 32, y: rect.midY + 24, width: rect.width - 140, height: 84)
-    drawHighlighter(ctx, hlRect, prog: clamp01((t - 0.25) / 0.55), color: yellowSticky, alpha: 0.56)
-    _ = drawAnimatedCounter(ctx, from: 0.0, to: {val:.2f}, prefix: "{swift_str(n0['prefix'])}", suffix: "{swift_str(n0['suffix'])}", decimals: {n0['decimals']}, prog: clamp01((t - 0.15) / 1.15), x: rect.minX + 42, y: rect.midY + 38, size: {84 if not is_short else 68}, fontName: fontImpact, color: inkBlack)
+    {"" if no_hl else "drawHighlighter(ctx, hlRect, prog: clamp01((t - 0.25) / 0.55), color: yellowSticky, alpha: 0.56)"}
+    _ = drawAnimatedCounter(ctx, from: 0.0, to: {val:.2f}, prefix: "{swift_str(n0['prefix'])}", suffix: "{swift_str(n0['suffix'])}", decimals: {n0['decimals']}, prog: clamp01((t - 0.15) / 1.15), x: rect.minX + 42, y: rect.midY + 38, size: {(84 if not is_short else 68) * fscale:.1f}, fontName: fontImpact, color: inkBlack)
 
     // Animierter Balken
     let barTrack = CGRect(x: rect.minX + 32, y: rect.midY - 36, width: rect.width - 64, height: 28)
@@ -247,10 +275,10 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
     let barW = max(18.0, (barTrack.width) * CGFloat({bar_frac:.3f}) * CGFloat(fillP))
     fillRounded(ctx, CGRect(x: barTrack.minX, y: barTrack.minY, width: barW, height: barTrack.height), radius: 9, fill: accentColor)
 
-    _ = drawText(ctx, "{s1}", x: rect.minX + 32, y: rect.minY + 102, size: {26 if not is_short else 22}, fontName: fontDisplay, color: inkBlack)
-    _ = drawText(ctx, "{s2}", x: rect.minX + 32, y: rect.minY + 62, size: {21 if not is_short else 18}, fontName: fontDisplay, color: inkMuted)
+    _ = drawText(ctx, "{s1}", x: rect.minX + 32, y: rect.minY + 102, size: {(26 if not is_short else 22) * fscale:.1f}, fontName: fontDisplay, color: inkBlack)
+    _ = drawText(ctx, "{s2}", x: rect.minX + 32, y: rect.minY + 62, size: {(21 if not is_short else 18) * fscale:.1f}, fontName: fontDisplay, color: inkMuted)
     ctx.restoreGState()
-    drawStickyNote(ctx, tag: "KERNFAKT", lines: ["{note_l1}", "{swift_str(label)}"], rect: CGRect(x: rect.maxX - 188, y: rect.maxY - 82, width: 176, height: 74), prog: clamp01((t - 0.9) / 0.45), tilt: 0.03)
+    {"" if no_sticky else f'drawStickyNote(ctx, tag: "KERNFAKT", lines: ["{note_l1}", "{swift_str(label)}"], rect: CGRect(x: rect.maxX - 188, y: rect.maxY - 82, width: 176, height: 74), prog: clamp01((t - 0.9) / 0.45), tilt: 0.03)'}
     drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
 
     # 3. GEGENÜBERSTELLUNG / FRAGE-DUELL (A vs B)
@@ -354,7 +382,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
     _ = drawText(ctx, "{head_txt}", x: hdrR.minX + 172, y: hdrR.midY - 8, size: {24 if not is_short else 19}, fontName: fontDisplay, color: inkBlack)
 {chr(10).join(node_blocks)}
 {chr(10).join(arrow_blocks)}
-    drawStickyNote(ctx, tag: "SYSTEM", lines: ["{swift_str(tag)}"], rect: CGRect(x: {card_x + card_w - 200:.1f}, y: {card_y:.1f}, width: 185, height: 84), prog: clamp01((t - 1.35) / 0.4), tilt: -0.025)
+    {"" if no_sticky else f'drawStickyNote(ctx, tag: "SYSTEM", lines: ["{swift_str(tag)}"], rect: CGRect(x: {card_x + card_w - 200:.1f}, y: {card_y:.1f}, width: 185, height: 84), prog: clamp01((t - 1.35) / 0.4), tilt: -0.025)'}
     drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
 
     # 5. ANIMIERTER ABONNIEREN-BUTTON MIT CURSOR-KLICK
@@ -395,6 +423,7 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         qlines = wrap_lines(text, 34 if not is_short else 26, 4) or [label]
         q_arr = ", ".join(f'"{swift_str(l)}"' for l in qlines)
         hl_idx = min(1, len(qlines) - 1)
+        q_stamp = "" if no_stamps else f'    drawRubberStamp(ctx, text: "FAKT", center: CGPoint(x: {card_x + card_w - 115:.1f}, y: {card_y + 76:.1f}), angle: 0.08, prog: clamp01((t - 1.10) / 0.35))\n'
         body = f"""    drawPrintBackground(ctx)
     drawQuoteHighlightCard(
         ctx,
@@ -403,10 +432,9 @@ def generate_swift_scene(pad, label, ch, is_short, cx, ch_h):
         source: "{swift_str(label)}",
         rect: CGRect(x: {card_x:.1f}, y: {card_y:.1f}, width: {card_w:.1f}, height: {card_h:.1f}),
         prog: clamp01(t / 0.40),
-        hlProg: clamp01((t - 0.55) / 0.75)
+        hlProg: {"0.0" if no_hl else "clamp01((t - 0.55) / 0.75)"}
     )
-    drawRubberStamp(ctx, text: "FAKT", center: CGPoint(x: {card_x + card_w - 115:.1f}, y: {card_y + 76:.1f}), angle: 0.08, prog: clamp01((t - 1.10) / 0.35))
-    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
+{q_stamp}    drawCharacterPose(ctx, pose: "{pose}", cx: {cx}, bottomY: {bottom_y}, height: {ch_h}, globalT: globalT, beatT: t)"""
 
     return f"""import Foundation
 import CoreGraphics
