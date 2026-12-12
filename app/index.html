@@ -259,6 +259,7 @@
         <img id="onbPreview" class="avatar-preview hidden" alt="Vorschau" />
         <div class="drop-title" id="onbDropTitle">avatar.png hier reinziehen</div>
         <div class="drop-sub">oder klicken — Hintergrund wird automatisch entfernt</div>
+        <div class="drop-sub" style="margin-top:8px;">Noch keine Figur? <a href="https://higgsfield.ai?fpr=ainardo" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;" onclick="event.stopPropagation()">Über Higgsfield erstellen ↗</a></div>
       </div>
 
       <label class="field-label">3. Hintergrund &amp; Look wählen</label>
@@ -350,7 +351,7 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
         <button id="hfRunBtn" type="button" class="accent-sm-btn" onclick="runHiggsfieldAction()">Über Higgsfield generieren</button>
         <button type="button" class="sec-btn" onclick="copyHfPrompt()">Prompt kopieren</button>
-        <a class="sec-btn" href="https://higgsfield.ai/" target="_blank" rel="noopener">Higgsfield öffnen ↗</a>
+        <a class="sec-btn" href="https://higgsfield.ai?fpr=ainardo" target="_blank" rel="noopener">Higgsfield öffnen ↗</a>
       </div>
 
       <div id="hfBusy" class="progress-wrap hidden">
@@ -992,7 +993,7 @@
 
       await copyHfPrompt(true);
       box.innerHTML = (data.message ? `<strong>${data.message}</strong><br>` : '') +
-        'Der Prompt wurde automatisch kopiert. Klicke auf <strong>„Higgsfield öffnen“</strong>, lade links dein Referenzbild hoch, füge den Prompt ein und ziehe danach dein bestes Ergebnis einfach unten in das Feld (oder drücke <strong>Cmd+V</strong>).';
+        'Der Prompt wurde automatisch kopiert. Klicke auf <a href="https://higgsfield.ai?fpr=ainardo" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700;">Higgsfield öffnen ↗</a>, lade links dein Referenzbild hoch, füge den Prompt ein und ziehe danach dein bestes Ergebnis einfach unten in das Feld (oder drücke <strong>Cmd+V</strong>).';
       box.classList.remove('hidden');
     }
 

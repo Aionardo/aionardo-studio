@@ -1200,6 +1200,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
                 "pose": pose,
                 "poseLabel": pose_label(pose),
                 "prompt": prompt,
+                "url": "https://higgsfield.ai?fpr=ainardo",
                 "cliStatus": hf_status,
                 "message": hf_msg,
             })
